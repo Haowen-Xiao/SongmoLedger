@@ -29,7 +29,9 @@ function run(){
     check('home');
     const y=d.querySelector('.flowEntry').getBoundingClientRect().top;
     if(!dense)normal=y;else if(y>=normal)throw Error('spacing');
-    w.go({backup:true});check('backup');
+    w.go({settings:true});check('settings');
+    w.go({agent:true});check('assistant');w.sampleAsk(0);check('review');
+    w.go({backup:true});check('backup');w.passwordPanel(true);check('password');w.hidePanel();
     for(const t of [1,4,5,6]){
      w.tab(t);check('list'+t);w.showSort();check('sort'+t);w.hidePanel();
      d.querySelector('#rows .row').click();check('detail'+t);

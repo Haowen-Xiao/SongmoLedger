@@ -94,3 +94,27 @@ header .line{gap:7px}
  .compact main{padding-left:9px;padding-right:9px}
  .compact .ledgerHero,.compact .projectTotals{padding-left:11px;padding-right:11px}
 }
+.prefs.card{padding:0 14px}
+.preference{width:100%;display:flex;gap:13px;align-items:center;text-align:left;padding:16px 0;border-radius:0}
+.preference+.preference,.trial details+details{border-top:1px solid #e8eeef}
+.preference svg,.agentEntry svg{color:#087666;flex:none}
+.preference svg:last-child,.agentEntry svg:last-child{margin-left:auto;color:#74928e;width:17px}
+.agentEntry{display:flex;text-align:left;width:100%;align-items:center;gap:11px;margin:12px 0 0;background:linear-gradient(112deg,#e1f4f0,#fff);border:1px solid #cde9e2;color:#075b53;padding:13px 15px}
+.agentEntry small{margin:0}
+.compact .agentEntry{padding:9px 11px;margin-top:8px}
+.queryBox textarea{background:#f2f6f7;margin:10px 0;resize:none}
+.queryBox button{flex:1;font-size:14px;padding:12px 4px}
+.queryBox .line+small{margin-top:10px}
+.questions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.questions button{font-size:14px;color:#15665e;min-height:48px}
+.agentResult strong{display:block;font-size:23px;color:#006d60;margin-bottom:5px}
+.agentResult h2{margin:7px 0}
+.panelBody input:not([type=checkbox]):not([type=radio]){background:#f1f5f6}
+#passError,#configError{color:#ac392a}
+.trial input{margin:12px 0}
+.trial summary{padding:13px 0}
+.trial details{padding-bottom:5px}
+.compare{padding:12px 15px;background:#f2f6f7;border-radius:15px}
+.compare small{margin:0 0 4px;color:#087666}
+.compare small+small,.compare small:not(:first-child){margin-top:10px}
+.review{margin:9px 0;background:white;border-radius:14px;padding:13px}.review summary{color:#075b53;font-weight:600}.review .card{background:#f3f7f7}.review .row{border-top:1px solid #e8efef}

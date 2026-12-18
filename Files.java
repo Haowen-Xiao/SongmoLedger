@@ -10,6 +10,9 @@ public class Files extends ContentProvider {
  private File path(Uri u){
    String id=u.getLastPathSegment();
    if(id==null||!id.matches("[a-f0-9-]{36}")) throw new IllegalArgumentException();
+   java.util.List<String> parts=u.getPathSegments();
+   if(parts.size()==3&&parts.get(0).equals("trial")&&parts.get(1).matches("[a-f0-9-]{36}"))return new File(new File(getContext().getCacheDir(),parts.get(1)),id);
+   if(parts.size()!=1)throw new IllegalArgumentException();
    return new File(getContext().getFilesDir(),id);
  }
  public ParcelFileDescriptor openFile(Uri u,String mode)throws FileNotFoundException{

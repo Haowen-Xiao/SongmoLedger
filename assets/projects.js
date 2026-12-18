@@ -64,7 +64,7 @@ function projectDates(){
  let ds=[];
  for(let b of list(7)){
   const c=get(b.contract),p=get(b.project);
-  for(let r of installments(b))if(r.remaining)ds.push({x:b,planId:r.x.id,d:r.d,s:'待'+groupLabel(c)+' '+yuan(r.remaining),caption:p.name+' · '+title(get(c.org))+' · '+c.name+(r.x.name?' · '+r.x.name:'')})
+  for(let r of installments(b))if(r.remaining)ds.push({x:b,amount:r.remaining,planId:r.x.id,d:r.d,s:'待'+groupLabel(c)+' '+yuan(r.remaining),caption:p.name+' · '+title(get(c.org))+' · '+c.name+(r.x.name?' · '+r.x.name:'')})
  }
  return ds
 }

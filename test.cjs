@@ -2,7 +2,7 @@ const {JSDOM}=require('jsdom'),fs=require('fs'),assert=require('node:assert/stri
 let db='[]',snapshot,reads=0;
 const w=new JSDOM(fs.readFileSync('assets/index.html','utf8'),{runScripts:"dangerously",url:"file:///android_asset/index.html"}).window;
 w.Phone={load:()=>db,save:v=>{db=v;return true},restored:()=>snapshot,remind:()=>reads++};w.confirm=()=>true;w.scrollTo=()=>{};
-const sc=w.document.createElement('script');sc.textContent=['panels','projects','flows','app'].map(file=>fs.readFileSync('assets/'+file+'.js','utf8')).join(';');w.document.body.appendChild(sc)
+const sc=w.document.createElement('script');sc.textContent=['panels','projects','flows','safety','assistant','app'].map(file=>fs.readFileSync('assets/'+file+'.js','utf8')).join(';');w.document.body.appendChild(sc)
 const doc=w.document,$=id=>doc.getElementById(id),current=()=>JSON.parse(db),text=()=>$('root').textContent
 function add(t,obj,negative=false){w.edit(t);for(let k in obj)$('f_'+k).value=obj[k];let n=current().length;doc.querySelector('footer .primary').click();if(negative){assert.equal(n,current().length);w.goBack(true);return}assert.ok(current().length>n,$('toast').textContent);return current()[0].id}
 w.Phone.finishRestore=ok=>{if(ok)db=snapshot;return true};

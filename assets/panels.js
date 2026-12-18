@@ -112,5 +112,6 @@ function layoutOptions(){
 function setLayout(compact){
  Phone.setCompact?.(compact);
  document.documentElement.classList.toggle('compact',compact);
+ if($('layoutState'))$('layoutState').textContent=compact?'紧凑':'标准';
  hidePanel(false)
 }

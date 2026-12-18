@@ -50,7 +50,7 @@ function backupHint(){
  const info=backupInfo();
  if(!info)return '';
  const label=!info.time?'还没有已核验的导出记录':info.current?'当前账本已导出并核验':'账本有新改动，请重新导出';
- return '<div class="backupState"><b>'+label+'</b><small>'+(info.time?'上次导出 '+esc(noticeTime(info.time))+'。':'')+'请把 ZIP 另存到电脑或可信的其他设备，手机丢失时才能找回。</small></div>'
+ return '<div class="backupState"><b>'+label+'</b><small>'+(info.time?'上次导出 '+esc(noticeTime(info.time))+'。':'')+'请把备份另存到电脑或可信的其他设备，手机丢失时才能找回。</small></div>'
 }
 function refreshBackupStatus(){if($('backupState'))$('backupState').innerHTML=backupHint()}
 function gettingStarted(){
@@ -85,7 +85,7 @@ function openHistory(){
 }
 function recoveryScreen(){
  data=[];page={recovery:true};stack=[];busy(false);
- root.innerHTML='<section class="card starter"><h2>账本暂时无法读取</h2><p>已暂停写入，避免用空账覆盖原记录。请勿卸载应用或清除存储。</p><button class="primary wide" onclick="loadLedger()">重新读取</button>'+historyButton()+'<button class="wide soft" onclick="pick(3)">从完整 ZIP 恢复</button></section>'
+ root.innerHTML='<section class="card starter"><h2>账本暂时无法读取</h2><p>已暂停写入，避免用空账覆盖原记录。请勿卸载应用或清除存储。</p><button class="primary wide" onclick="loadLedger()">重新读取</button>'+historyButton()+'<button class="wide soft" onclick="pick(3)">从备份文件恢复</button></section>'
 }
 function loadLedger(){
  try{
@@ -191,9 +191,9 @@ function rangeSheet(draft={...homeRange}){
 function inProjectRange(p,{from,to}){
  return !from&&!to||!!(p.date&&(!from||p.date>=from)&&(!to||p.date<=to))
 }
-function homeStats(range){
- const {from,to}=range,all=!from&&!to;
- const projects=list(6).filter(p=>inProjectRange(p,range));
+function homeStats(range,selection=null){
+ const {from,to}=range,all=!selection&&!from&&!to;
+ const projects=list(6).filter(p=>(!selection||selection.has(p.id))&&inProjectRange(p,range));
  const ids=new Set(projects.map(p=>p.id)),stats=all?[]:projects.map(projectStats);
  const income=all?sum(contracts('销售')):sum(stats,'income');
  const out=all?sum(contracts('采购'))+sum(list(10)):sum(stats,'cost')+sum(stats,'extra');
@@ -203,7 +203,7 @@ function homeStats(range){
  // Use a contract's next payment date only for balances outside installment plans.
  for(const c of list(1).filter(x=>x.due)){
   const links=linked(c.id,7);
-  function add(x,n,caption){if(n>0)dates.push({x,d:c.due,s:'待'+groupLabel(c)+' '+yuan(n),caption})}
+  function add(x,n,caption){if(n>0)dates.push({x,amount:n,d:c.due,s:'待'+groupLabel(c)+' '+yuan(n),caption})}
   if(all){
    const scheduled=links.reduce((v,b)=>v+sum(installments(b),'remaining'),0);
    add(c,left(c)-scheduled)
@@ -219,10 +219,11 @@ function home(){
  const period=label==='自定义'?(from||'不限')+' 至 '+(to||'不限'):label;
  const figure=(name,n,tag='b')=>'<div><small>'+name+'</small><'+tag+' style="font-size:min('+(tag==='b'?26:31)+'px,'+((tag==='b'?60:128)/yuan(n).length)+'vw)">'+yuan(n)+'</'+tag+'></div>';
  const group=(name,items)=>'<details class="dueGroup"><summary>'+name+'<span>'+items.length+' 笔</span>'+glyph('down')+'</summary>'+(items.map(dueRow).join('')||'<small>暂无'+name+'款项</small>')+'</details>';
- return '<header><div><div class="tag">SONGMO　/　单机版</div><h1>松墨账簿</h1></div><div class="line"><button aria-label="页面排版" onclick="layoutOptions()">'+glyph('layout')+'</button><button aria-label="搜索" onclick="go({search:true})">'+icon(6)+'</button><button aria-label="备份" onclick="go({backup:true})">'+icon(9)+'</button></div></header>'
+ return '<header><div><div class="tag">SONGMO　/　单机版</div><h1>松墨账簿</h1></div><div class="line"><button aria-label="搜索" onclick="go({search:true})">'+icon(6)+'</button><button aria-label="设置" onclick="go({settings:true})">'+settingsIcon+'</button></div></header>'
  +gettingStarted()+'<button class="homeTime" onclick="rangeSheet()">'+glyph('date')+'立项日期<b>'+period+'</b>'+glyph('down')+'</button>'
  +'<section class="hero earnings ledgerHero"><div class="ledgerPair">'+figure('总收入',h.income)+figure('总支出',h.out)+'</div>'+figure('净利润',h.profit,'strong')
  +'<div class="smallAmounts"><span>待回 <b>'+yuan(h.ar)+'</b></span><span>待付 <b>'+yuan(h.ap)+'</b></span></div></section>'
+ +'<button class="agentEntry" onclick="go({agent:true})">'+glyph('extra')+'<span>松墨助手<small>查回款、核发票、算项目毛利</small></span>'+glyph('next')+'</button>'
  +backupReminder()
  +(h.empty?'<small class="noProjects">这段时间没有立项，点上方日期可调整范围</small>':'')
  +'<h2>业务台账</h2><div class="grid business">'+[6,4,1,5].map(i=>'<button class="tile" onclick="tab('+i+')">'+icon(i===6?10:i)+(i===4?'往来单位':kinds[i])+'</button>').join('')+'</div>'
@@ -617,7 +618,7 @@ function save(e){
   if(draft.device&&x.contract===draft.contract)x.device=draft.device;
   if(draft.id&&x.t===1&&linked(x.id,3).length&&(x.side!==draft.side||x.org!==draft.org))throw Error('已登记收付款，不能更改往来单位或方向');
   if(x.t===1&&draft.id&&list(7).some(b=>b.contract===x.id)&&(x.side!==draft.side||x.org!==draft.org))throw Error('请先解除项目关联再更换单位或方向');
-  completeProjectSave(x)
+  if(!duplicateCheck(x))completeProjectSave(x)
  }catch(err){msg(err.message)}
 }
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,12)}
@@ -627,7 +628,7 @@ function del(){
  if(data.some(x=>x.t!==2&&refs.some(k=>x[k]===id)))return msg('请先解除关联的'+[...new Set(data.filter(x=>x.t!==2&&refs.some(k=>x[k]===id)).map(x=>kinds[x.t]))].join('、'));
  ask('trash','删除'+kinds[get(id).t]+'？','「'+title(get(id))+'」及其附件关联将被移除。请确认要删除这条记录。','确认删除',()=>{commit(data.filter(a=>a.id!==id).map(a=>{if(a.t!==2)return a;let c={...a};for(let k of ['buy','sell'])if(c[k]===id)delete c[k];return c}));stack=stack.filter(p=>p.id!==id);if(!goBack(true))tab(0)})
 }
-function backup(){return head('数据与备份')+'<section class="card"><b>本机 · '+data.length+' 条业务记录</b><div id="backupState">'+backupHint()+'</div><p>数据只保存在这部手机。卸载应用或清除存储会丢失记录，请先导出备份。</p><button class="primary wide" onclick="pick(2)">导出完整备份 · 单个 ZIP</button><small>包含所有记录、关联关系和原始附件。导出后自动核对文件，明文备份请妥善保管。</small><button class="soft wide" onclick="pick(3)">导入 ZIP 并恢复</button><small>只选择自己导出的 ZIP。核对记录数并确认后才会替换台账。</small>'+historyButton()+'</section><section class="card"><b>使用说明</b><p>先建单位，再建项目。项目可关联已有合同或新建合同。发票只关联合同，自动显示在合同关联的所有项目中。点击项目中的合同即可查看合同详情和约定分期。发票和实际收付款按合同登记，金额以人民币计算。</p><p>信用余额按信用额度减去销售未收款计算。提醒显示在首页，系统通知需在合同详情添加日历事件并保存提醒。</p><p>仅支持关键词搜索，不读取附件正文。附件移除后本地副本可能保留至清除应用数据，不随无关联记录备份。</p><small>松墨账簿 2.4.1 · 本机存储，云端提取可选。早期版本参考柒衡 ERP，详见开源说明。</small><button class="wide" onclick="go({license:true})">开源许可 · MIT 与第三方声明</button></section>'}
+function backup(){return head('数据与备份')+'<section class="card"><b>本机 · '+data.length+' 条业务记录</b><div id="backupState">'+backupHint()+'</div><p>数据只保存在这部手机。卸载应用或清除存储会丢失记录，请先导出备份。</p>'+protectedBackup()+'<button class="soft wide" onclick="pick(2)">导出完整备份 · 单个 ZIP</button><small>包含所有记录、关联关系和原始附件。导出后自动核对文件，明文备份请妥善保管。</small><button class="soft wide" onclick="pick(3)">正式恢复 · ZIP 或加密备份</button><small>只选择自己导出的备份。核对记录数并确认后才会替换台账。</small>'+historyButton()+'</section><section class="card"><b>使用说明</b><p>先建单位，再建项目。项目可关联已有合同或新建合同。发票只关联合同，自动显示在合同关联的所有项目中。点击项目中的合同即可查看合同详情和约定分期。发票和实际收付款按合同登记，金额以人民币计算。</p><p>信用余额按信用额度减去销售未收款计算。提醒显示在首页，系统通知需在合同详情添加日历事件并保存提醒。</p><p>搜索按关键词匹配，助手按账本记录查询。附件移除后本地副本可能保留至清除应用数据，不随无关联记录备份。</p><small>松墨账簿 2.5.0 · 本机存储，云端提取可选。早期版本参考柒衡 ERP，详见开源说明。</small><button class="wide" onclick="go({license:true})">开源许可 · MIT 与第三方声明</button></section>'}
 function pick(n){
  const start=()=>{busy(true);Phone.pick(n)};
  if(n===2)ask('backup','导出完整备份','所有记录和原始附件将打包为一个未加密的 ZIP 文件。请选择安全的保存位置。','选择位置',start);
@@ -643,7 +644,7 @@ function restoreReady(){
 function render(){
  if(flowObserver){flowObserver.disconnect();flowObserver=null}
  let p=page;
- root.innerHTML=p.flow?flowPage():p.license?head('开源许可')+'<pre>'+esc(Phone.license())+'</pre>':p.form?form(p.form):p.id?details(get(p.id)):p.backup?backup():p.due?head('到期提醒')+ (deadlines().map(dueRow).join('')||'<div class="empty">暂无到期事项</div>'):p.t===0?home():listing(p.t);
+ root.innerHTML=p.agent?agentPage():p.settings?settingsPage():p.flow?flowPage():p.license?head('开源许可')+'<pre>'+esc(Phone.license())+'</pre>':p.form?form(p.form):p.id?details(get(p.id)):p.backup?backup():p.due?head('到期提醒')+ (deadlines().map(dueRow).join('')||'<div class="empty">暂无到期事项</div>'):p.t===0?home():listing(p.t);
  if(p.flow)mountFlow();
  enhanceForm();
  if(p.form){p.initial=formSnapshot();if(p.form===7)previewAllocation()}

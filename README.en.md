@@ -4,7 +4,7 @@
 
 Manage contracts, invoices, payments and expenses by project on Android. Records and attachments stay on the device. Day-to-day use requires no server. The app runs on Android 8 or later with a recent Android System WebView. The app interface is in Chinese.
 
-On Overview, tap the layout icon next to Search to choose Standard (标准) or Compact (紧凑). Compact reduces spacing while keeping font sizes and page order. Android remembers the choice locally. It is excluded from ledger backups.
+On Overview, open Settings (设置) → 页面排版 to choose Standard (标准) or Compact (紧凑). Compact reduces spacing while keeping font sizes and page order. Android remembers the choice locally. It is excluded from ledger backups.
 
 ## Try a shared purchase
 
@@ -21,13 +21,26 @@ To run the demo locally with Node.js, run `npm ci` and `node playground/build.cj
 3. Enter expenses and installment dates. Filter the overview by project start date. The Sankey diagram shows purchase allocations on the left and sales values on the right. Click a ribbon or node for details.
 4. Fill a new record by typing, dictating or importing a file. When sharing a single file from Android, choose a record type or attach the original to an existing record. The WeChat shortcut opens WeChat. Share the file back from its chat menu if your version and file permissions allow it.
 
+## Read-only assistant
+
+- Open 松墨助手 from Overview. Try 帮我检查账本 for a local review. Enclose names in 「」 to specify a filter. Check the period and scope on the result card. Tap an entry to inspect its source.
+- Project margins group by start date, net of allocated purchases and expenses. Contracts use signing dates, invoices use issue dates, and due items use settlement dates. Invoice gaps compare amounts paid with invoices received per purchase contract.
+- In 设置 → 松墨助手 · API enter a complete HTTPS Chat Completions endpoint, model ID and key. The assistant key is encrypted using Android Keystore, can be removed and is excluded from backups. Document extraction uses separate settings.
+- Cloud parsing requires confirmation per question. Only the question and fixed tool instructions are sent. The question may contain private information. The app validates a restricted query plan and computes results locally. Check the interpretation before relying on the answer. The playground supports local queries only.
+
 ## Data and privacy
+
+- Enable 应用锁 in Settings for strong system biometrics or device credentials on Android 11+, and device credentials on older versions. Tap to unlock on return from the background. Screen capture is restricted while enabled. This does not encrypt on-device data.
+- Settings → 数据与备份 supports encrypted `.smbak` files. Keep the password separately. Lost passwords cannot be recovered. The complete ZIP is wrapped using PBKDF2-HMAC-SHA256 (600,000 iterations, random 32-byte salt) and chunked AES-256-GCM with an authenticated end marker. Earlier app versions cannot import this format.
+- 只读试恢复 checks the backup in private temporary storage. Compare records and inspect original attachments before choosing a separate restore. An external viewer receives read access to the chosen file. Closing the preview removes temporary files.
+- Possible duplicates are flagged by reference, amount, date and available file hashes. Check before proceeding. Invoice numbers remain unique. Legacy files without hashes cannot be compared by content.
+
 
 - Export one **unencrypted ZIP** from Overview. It contains saved records and linked files. Keep it secure. Restoring replaces the ledger. Uninstalling the app or clearing storage removes local data. Each attachment can be up to 100 MB.
 - Each save verifies a local mirror and retains up to 12 previous versions. Open 数据与备份 → 查看本机历史版本 to undo mistakes. If integrity checks fail, normal writes stop until recovery from history or ZIP. Versions share attachments. The JSON ledger is limited to 16 MiB. Keep multiple verified ZIPs securely off the phone. There is no automatic cloud backup.
 - The original package ID `cn.weiye.ledger` and archive entry names preserve compatibility. In-place upgrades require the same signing key. Verify a backup before switching signatures.
 - On-device OCR reads images and the first three pages of PDFs. The app also extracts DOCX body text and UTF-8 text files. Review suggestions before saving.
-- System dictation may use the network. Optional cloud extraction requires a Chat Completions-compatible HTTPS endpoint, model and API key. Only the reviewed text and field definitions are sent after confirmation. The key stays in process memory. Keep credentials out of the repository.
+- System dictation may use the network. Optional cloud extraction requires a Chat Completions-compatible HTTPS endpoint, model and API key. Only the reviewed text and field definitions are sent after confirmation. The extraction key stays in process memory. Keep credentials out of the repository.
 - You can add reminders to the system calendar. Backups exclude calendar events, unsaved changes and unlinked files.
 
 ## Build the Android app
@@ -43,7 +56,7 @@ export BT="$ANDROID_HOME/build-tools/35.0.0"
 bash build.sh
 ```
 
-The build produces `build/SongmoLedger-2.4.1.apk`. The repository excludes signing credentials, real ledger data, attachments and API keys.
+The build produces `build/SongmoLedger-2.5.0.apk`. The repository excludes signing credentials, real ledger data, attachments and API keys.
 
 ## Tests
 
@@ -53,6 +66,7 @@ node test.cjs
 node project-test.cjs
 node flow-test.cjs
 node smart-test.cjs
+node safety-test.cjs
 node playground/test.cjs
 ```
 
@@ -62,9 +76,10 @@ The archive tests also require `org.json:json:20240303`. Set `JSON_JAR` to its J
 
 ```bash
 mkdir -p build/archive-test
-javac -cp "$JSON_JAR" -d build/archive-test Archive.java LedgerStore.java ArchiveTest.java LedgerStoreTest.java
+javac -cp "$JSON_JAR" -d build/archive-test Archive.java LedgerStore.java ArchiveTest.java LedgerStoreTest.java Vault.java VaultTest.java
 java -cp "build/archive-test:$JSON_JAR" cn.weiye.ledger.ArchiveTest
 java -cp "build/archive-test:$JSON_JAR" cn.weiye.ledger.LedgerStoreTest
+java -cp "build/archive-test:$JSON_JAR" cn.weiye.ledger.VaultTest
 node stress-test.cjs
 ```
 

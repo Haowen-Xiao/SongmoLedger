@@ -4,7 +4,7 @@
 
 在 Android 手机上按项目管理合同、发票和收付款。业务记录和附件保存在本机，日常使用不需要服务器。支持 Android 8 及以上版本，建议使用较新的 Android System WebView。
 
-总览右上角点搜索左侧的排版图标，可在「标准」与「紧凑」之间切换。紧凑模式缩小留白，保留字号和页面顺序。安卓端会记住选择，偏好不随账本导出。
+打开「总览 → 右上角设置 → 页面排版」，可在「标准」与「紧凑」之间切换。紧凑模式缩小留白，保留字号和页面顺序。安卓端会记住选择，偏好不随账本导出。
 
 ## 先试一笔共用采购
 
@@ -21,13 +21,26 @@
 3. 在项目中登记杂费和约定结款计划。总览按立项日期筛选，供货流向图显示采购份额与对应项目的销售额。点流带或节点查看详情。
 4. 在新建表单中选择语音、文字或导入识别。也可通过安卓分享单份文件，先选记录类型或只作为附件。微信入口打开微信后，需从聊天里手动分享回来，具体菜单和文件权限取决于微信版本。
 
+## 松墨助手
+
+- 从总览进入助手，直接点「帮我检查账本」或输入「今年哪个客户利润最高？」。本机按常用词匹配，可用「」标注要查的名称或编号。请核对结果注明的对象、日期和计算范围。
+- 客户毛利按立项时间汇总项目，扣除已分配采购和杂费。查合同按签订日期，发票按开票日期，到期按约定结款日。「已付未足额收票」用每份采购合同已付款减已收票的正差，供人工复核。
+- 「设置 → 松墨助手 · API」填写完整 HTTPS Chat Completions 地址、模型名和 API 密钥。密钥由 Android Keystore 中的密钥加密保存在本机，支持移除，不导出。与新建表单的云端提取配置分开。
+- 点「用 AI 理解问题」并确认后发送问题和固定工具说明。问题本身可能包含敏感信息。助手不发送账本、原件或本机计算结果。只接受限定的查询指令，计算和试算在本机完成。模型可能误解意图，结果可点开核查。在线演示只开放本机查询。
+
 ## 数据与隐私
+
+- 「设置 → 应用锁」可开启系统验证，后台返回后点屏幕解锁。Android 11 起使用系统强生物识别或锁屏密码，旧系统使用锁屏密码。应用锁限制截屏，不加密本机数据。请保留系统锁屏凭据。
+- 「设置 → 数据与备份」可选单文件加密备份 `.smbak`。请保留多份异地副本，密码单独保存，遗忘后无法找回。该格式在完整 ZIP 外使用 PBKDF2-HMAC-SHA256（600,000 次、随机 32 字节盐）与 AES-256-GCM 分块认证，结尾也校验。旧版无法读取该格式。
+- 只读试恢复会使用应用私有缓存暂存内容。可比较记录差异、搜索并抽查附件，退出后清理临时文件。使用其他应用查看原件时对方会获得该文件的读取权限。正式恢复需重新选择文件并确认。
+- 新建单据时会检查编号、金额、日期和已有附件校验值。疑似重复可核对后继续，发票号码必须唯一。旧附件尚无校验值时无法按内容匹配。
+
 
 - 总览可导出单个**未加密 ZIP**，包含已保存记录和关联的原始附件。妥善保管备份。恢复会替换现有数据，卸载或清除存储会删除本机数据。单个附件上限 100 MB。
 - 每次保存会校验并保留当前副本和最多 12 个历史版本。误删时进入「数据与备份 → 查看本机历史版本」。主账本校验失败后暂停写入，可选择历史版本或导入 ZIP。历史版本共用附件，账本记录上限为 16 MiB。请定期将已核验的 ZIP 另存到手机之外的安全位置，保留多份。应用不会自动上传。
 - 为保持覆盖升级与备份兼容性，保留历史包名 cn.weiye.ledger 和压缩包内部数据文件名。只有相同签名才能覆盖安装。换签名前请先备份并验证恢复。
 - 图片和 PDF 前三页由本机 OCR 识别。也可提取 DOCX 正文与 UTF-8 TXT 文件。字段匹配可能出错，保存前需人工核对。
-- 系统听写服务可能联网。云端 AI 需自行填写兼容 Chat Completions 的 HTTPS 接口、模型名称和密钥。确认后才发送选定文字与字段说明。密钥仅保留在当前进程内，请勿提交到仓库。
+- 系统听写服务可能联网。云端 AI 需自行填写兼容 Chat Completions 的 HTTPS 接口、模型名称和密钥。确认后才发送选定文字与字段说明。单据提取密钥仅保留在当前进程内，请勿提交到仓库。
 - 提醒可手动加入系统日历。日历、未保存的内容和无关联文件不随备份导出。
 
 ## 从源码构建
@@ -43,7 +56,7 @@ export BT="$ANDROID_HOME/build-tools/35.0.0"
 bash build.sh
 ```
 
-产物位于 build/SongmoLedger-2.4.1.apk。签名密钥、真实业务记录、附件和 API 密钥均不包含在仓库中。
+产物位于 build/SongmoLedger-2.5.0.apk。签名密钥、真实业务记录、附件和 API 密钥均不包含在仓库中。
 
 ## 测试
 
@@ -53,6 +66,7 @@ node test.cjs
 node project-test.cjs
 node flow-test.cjs
 node smart-test.cjs
+node safety-test.cjs
 node playground/test.cjs
 ```
 
@@ -62,9 +76,10 @@ node playground/test.cjs
 
 ```bash
 mkdir -p build/archive-test
-javac -cp "$JSON_JAR" -d build/archive-test Archive.java LedgerStore.java ArchiveTest.java LedgerStoreTest.java
+javac -cp "$JSON_JAR" -d build/archive-test Archive.java LedgerStore.java ArchiveTest.java LedgerStoreTest.java Vault.java VaultTest.java
 java -cp "build/archive-test:$JSON_JAR" cn.weiye.ledger.ArchiveTest
 java -cp "build/archive-test:$JSON_JAR" cn.weiye.ledger.LedgerStoreTest
+java -cp "build/archive-test:$JSON_JAR" cn.weiye.ledger.VaultTest
 node stress-test.cjs
 ```
 

@@ -16,7 +16,7 @@ const w=new JSDOM(docSource,{runScripts:'dangerously',url:'file:///android_asset
 let writes=0;
 w.Phone={load:()=>db,save:()=>{writes++;return false}};w.scrollTo=()=>{};
 const doc=w.document,$=id=>doc.getElementById(id),sc=doc.createElement('script');
-sc.textContent=['panels','projects','flows','app'].map(n=>fs.readFileSync('assets/'+n+'.js','utf8')).join(';\n');
+sc.textContent=['panels','projects','flows','safety','assistant','app'].map(n=>fs.readFileSync('assets/'+n+'.js','utf8')).join(';\n');
 doc.body.appendChild(sc);
 function audit(data,range,expected,unallocated){
  const model=w.flowModel(data,range);

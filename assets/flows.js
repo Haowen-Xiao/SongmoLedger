@@ -321,6 +321,7 @@ function flowDetails(m,items){
  }
  return {show,directory}
 }
+let flowObserver;
 function mountFlow(){
  const stage=$('flowStage'),items=[],current=page,range=chartWindow();
  const scope=flowScope(data,range,current.words||'',current.batch||0),m=flowModel(data,range,scope);
@@ -356,17 +357,30 @@ function mountFlow(){
   $('flowZoom').textContent=Math.max(1,Math.round(camera.z*100))+'%';
  }
  function fit(){
-  camera.z=fitScale();
+  current.autoFit=true;camera.z=fitScale();
   camera.x=(w()-graph.width*camera.z)/2;
   camera.y=Math.max(0,(h()-graph.height*camera.z)/2);draw()
  }
  function transform(x,y,factor,dx=0,dy=0){
-  const zoom=Math.max(Math.min(.35,fitScale()),Math.min(6,camera.z*factor));
+  current.autoFit=false;const zoom=Math.max(Math.min(.35,fitScale()),Math.min(6,camera.z*factor));
   camera.x=x+dx-(x-camera.x)*zoom/camera.z;
   camera.y=y+dy-(y-camera.y)*zoom/camera.z;
   camera.z=zoom;draw()
  }
- if(current.mounted)draw();else{fit();current.mounted=true}
+ function sizeFlow(){
+  const width=w(),height=h();
+  if(!current.mounted||current.width!==width||current.height!==height){
+   if(!current.mounted||current.autoFit)fit();
+   else{camera.x+=(width-current.width)/2;camera.y+=(height-current.height)/2;draw()}
+   current.width=width;current.height=height;current.mounted=true
+  }else draw()
+ }
+ sizeFlow();
+ if(window.ResizeObserver){
+  const observer=new ResizeObserver(sizeFlow);
+  observer.observe(stage);
+  flowObserver=observer
+ }
  $('flowFit').onclick=()=>fit();
  $('flowPlus').onclick=()=>transform(w()/2,h()/2,1.3);
  $('flowMinus').onclick=()=>transform(w()/2,h()/2,1/1.3);

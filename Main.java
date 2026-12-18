@@ -117,6 +117,8 @@ public class Main extends Activity {
   finally{if(c!=null)c.disconnect();}
  }
  class Bridge {
+  @JavascriptInterface public boolean compact(){return getPreferences(MODE_PRIVATE).getBoolean("compact",false);}
+  @JavascriptInterface public void setCompact(boolean value){getPreferences(MODE_PRIVATE).edit().putBoolean("compact",value).apply();}
   @JavascriptInterface public void discard(String id){
    if(staged.remove(id))try{if(!db.read().contains(id))deleteFile(id);}catch(Exception ignored){}
   }

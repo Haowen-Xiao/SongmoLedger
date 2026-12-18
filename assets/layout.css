@@ -1,0 +1,96 @@
+/* Screen edges and short viewports. Keep the same navigation and columns. */
+html{scroll-padding:12px 0 108px}
+body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+main{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+nav,footer{padding-bottom:calc(12px + env(safe-area-inset-bottom));left:env(safe-area-inset-left);right:env(safe-area-inset-right)}
+.veil .panel{max-height:92vh;max-height:92dvh}
+.dialog .panel{max-height:100%}
+.panelBody{min-height:0;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+.line>*,.dealTags,.dealName,.pair>*,.ledgerPair>*{min-width:0}
+header button{min-height:44px;min-width:44px}
+header .line button{flex:none}
+header h1{line-height:1.25}
+header .line{gap:7px}
+.row.dealLine .dealValue{min-width:0}
+.chip.invoiceDay{white-space:normal}
+.duo{grid-template-columns:repeat(2,minmax(0,1fr))}
+.layoutOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.layoutOptions button{text-align:left;position:relative;border:1px solid #dfe7e8;padding:14px;color:#526771;background:#f8fafb}
+.layoutOptions button[aria-pressed=true]{border-color:#07816f;background:#e7f6f1;color:#006d60}
+.layoutOptions svg{position:absolute;top:12px;right:12px;width:18px;height:18px}
+.layoutOptions [aria-pressed=false] svg{display:none}
+.sampleLines{display:block;width:52%;height:24px;margin:1px 0 10px;background:repeating-linear-gradient(currentColor 0 3px,transparent 3px 10px);opacity:.78}
+.layoutOptions button+button .sampleLines{background:repeating-linear-gradient(currentColor 0 3px,transparent 3px 7px)}
+.layoutOptions+p{margin:14px 0 2px}
+@media(max-width:360px){
+ main{padding-left:10px;padding-right:10px}
+ header,header .line{gap:4px}
+ header button{padding:9px 7px}
+ .tag{letter-spacing:.4px}
+ .ledgerHero,.projectTotals,.card,.row{padding:12px}
+ .ledgerPair{gap:7px}
+ .panelBody{padding-left:12px;padding-right:12px}
+ .panelHead{padding-left:12px;padding-right:12px}
+ .dialog{padding:12px}
+ .dialog .panel{padding:17px 14px}
+ .flowBar button{padding:9px 6px}
+ .flowPage{padding-left:7px;padding-right:7px}
+ .business{gap:4px}
+ .homeTime,.dueGroup summary{padding:12px 10px}
+ .duo{gap:7px}
+ #segments.projectFilters button{padding-left:4px;padding-right:4px}
+}
+@media(max-height:480px){
+ main{padding-top:6px;padding-bottom:84px}
+ header{margin:0 0 8px}
+ nav,footer{padding-top:3px;padding-bottom:calc(4px + env(safe-area-inset-bottom))}
+ nav svg{margin-bottom:1px}
+ .dialog{padding:8px 16px}
+ .panelHead{padding-top:0;padding-bottom:5px}
+ .panel{max-height:96vh}
+ .panelBody{padding-bottom:10px}
+ #toast{bottom:68px}
+}
+@media(max-height:270px){
+ .grip{display:none}
+ .panelHead{padding-top:5px}
+ .sheet .panel{overflow-y:auto}
+ .sheet .panelBody{overflow:visible}
+}
+/* Density is independent of text zoom and stored outside the ledger. */
+.compact main{padding-top:8px;padding-left:12px;padding-right:12px;padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+.compact main header{margin:0 0 9px}
+.compact main h2{margin:14px 0 6px}
+.compact .homeTime{margin:0 0 7px}
+.compact .homeTime,.compact .dueGroup summary{padding:10px 12px;min-height:44px}
+.compact .ledgerHero,.compact .projectTotals{padding:12px 15px}
+.compact .ledgerPair{padding-bottom:8px;margin-bottom:7px}
+.compact .ledgerHero small,.compact .projectTotals .ledgerPair small{margin-bottom:2px}
+.compact .ledgerHero .smallAmounts{margin-top:6px}
+.compact .business .tile{padding:9px 1px}
+.compact .business .tile svg{margin-bottom:3px}
+.compact .backupRemind,.compact .backupState{padding:9px 12px;margin-top:8px;min-height:44px}
+.compact .flowEntry{padding:10px 13px}
+.compact .row,.compact .card{margin:6px 0;padding:10px 12px}
+.compact .dueGroup .row{margin:0}
+.compact .row.dealLine{row-gap:5px}
+.compact .row small,.compact .dealNote,.compact .companyRow .dealTags,.compact .dueEntry .dealTags{margin-top:5px}
+.compact .rowProfit{padding-top:6px;margin:6px 0 3px}
+.compact .pair{padding:7px 0}
+.compact .contactInfo{padding:10px 0}
+.compact .wide{margin-top:8px}
+.compact #segments{margin:8px 0 3px}
+.compact #segments button{padding-top:8px;padding-bottom:8px;min-height:40px}
+.compact .toolbar{min-height:38px}
+.compact .sorter{padding-top:8px;padding-bottom:8px}
+.compact label{margin:9px 0 3px}
+.compact input,.compact select,.compact textarea{padding-top:9px;padding-bottom:9px;min-height:44px}
+.compact nav,.compact footer{padding-top:4px;padding-bottom:calc(5px + env(safe-area-inset-bottom))}
+.compact nav svg{margin-bottom:2px}
+.compact .choices button{min-height:44px;padding:9px 11px;margin-bottom:5px}
+.compact .sorts section+section{margin-top:9px}
+.compact .sorts h3{margin-bottom:4px}
+@media(max-width:340px){
+ .compact main{padding-left:9px;padding-right:9px}
+ .compact .ledgerHero,.compact .projectTotals{padding-left:11px;padding-right:11px}
+}

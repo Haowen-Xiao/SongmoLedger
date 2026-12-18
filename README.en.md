@@ -4,6 +4,8 @@
 
 Manage contracts, invoices, payments and expenses by project on Android. Records and attachments stay on the device. Day-to-day use requires no server. The app runs on Android 8 or later with a recent Android System WebView. The app interface is in Chinese.
 
+On Overview, tap the layout icon next to Search to choose Standard (标准) or Compact (紧凑). Compact reduces spacing while keeping font sizes and page order. Android remembers the choice locally. It is excluded from ledger backups.
+
 ## Try a shared purchase
 
 Open the [Playground](https://haowen-xiao.github.io/SongmoLedger/#en). In Overview (总览), scroll to the Sankey diagram (供货流向桑基图) and select either ribbon from 网络设备集采. The school project takes ¥35,000 of a ¥50,000 purchase and the exhibition project takes ¥15,000. Use Contracts (合同) to switch between purchases and sales, or Projects (项目) to compare margins.
@@ -41,7 +43,7 @@ export BT="$ANDROID_HOME/build-tools/35.0.0"
 bash build.sh
 ```
 
-The build produces `build/SongmoLedger-2.4.0.apk`. The repository excludes signing credentials, real ledger data, attachments and API keys.
+The build produces `build/SongmoLedger-2.4.1.apk`. The repository excludes signing credentials, real ledger data, attachments and API keys.
 
 ## Tests
 
@@ -53,6 +55,8 @@ node flow-test.cjs
 node smart-test.cjs
 node playground/test.cjs
 ```
+
+Run `node layout-test.cjs` to check both densities at nine viewport sizes. It defaults to Chrome on macOS. Set `CHROME` to your browser executable on other systems.
 
 The archive tests also require `org.json:json:20240303`. Set `JSON_JAR` to its JAR path.
 

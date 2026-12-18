@@ -1,4 +1,5 @@
 const glyphs={
+ layout:'M4 4H20V10H4Z M4 15H20M4 20H20',
  mic:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0Z M5 11a7 7 0 0 0 14 0 M12 18V22 M9 22H15',
  scan:'M3 8V4H8 M16 4H21V8 M21 16V20H16 M8 20H3V16 M3 12H21 M8 8H16 M8 16H13',
  agreement:'M18 10V3H4V21H12 M8 8H14 M8 12H12 M14 18L20 12L22 14L16 20L13 21Z',
@@ -101,4 +102,15 @@ function calendar(f,name){
  function step(n){if(yearMode)y+=n;else{m+=n;if(m<1){m=12;y--}if(m>12){m=1;y++}}y=Math.min(9999,Math.max(1000,y));draw()}
  $('month').onclick=()=>{yearMode=!yearMode;draw()};$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
  $('todayDate').onclick=()=>set(today());if(f.required)$('clearDate').textContent='取消';$('clearDate').onclick=()=>f.required?hidePanel():set('');draw();
+}
+
+function layoutOptions(){
+ const compact=document.documentElement.classList.contains('compact');
+ const option=(dense,label,help)=>'<button aria-pressed="'+(compact===dense)+'" onclick="setLayout('+dense+')"><span class="sampleLines" aria-hidden="true"></span><b>'+label+'</b><small>'+help+'</small>'+glyph('check')+'</button>';
+ panel('页面排版','<div class="panelBody"><div class="layoutOptions">'+option(false,'标准','留出更多空白')+option(true,'紧凑','一屏看更多记录')+'</div><p class="hint">只调整间距，保留字号和页面顺序。</p></div>')
+}
+function setLayout(compact){
+ Phone.setCompact?.(compact);
+ document.documentElement.classList.toggle('compact',compact);
+ hidePanel(false)
 }

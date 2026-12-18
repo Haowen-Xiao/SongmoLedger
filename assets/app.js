@@ -219,7 +219,7 @@ function home(){
  const period=label==='自定义'?(from||'不限')+' 至 '+(to||'不限'):label;
  const figure=(name,n,tag='b')=>'<div><small>'+name+'</small><'+tag+' style="font-size:min('+(tag==='b'?26:31)+'px,'+((tag==='b'?60:128)/yuan(n).length)+'vw)">'+yuan(n)+'</'+tag+'></div>';
  const group=(name,items)=>'<details class="dueGroup"><summary>'+name+'<span>'+items.length+' 笔</span>'+glyph('down')+'</summary>'+(items.map(dueRow).join('')||'<small>暂无'+name+'款项</small>')+'</details>';
- return '<header><div><div class="tag">SONGMO　/　单机版</div><h1>松墨账簿</h1></div><div class="line"><button aria-label="搜索" onclick="go({search:true})">'+icon(6)+'</button><button aria-label="备份" onclick="go({backup:true})">'+icon(9)+'</button></div></header>'
+ return '<header><div><div class="tag">SONGMO　/　单机版</div><h1>松墨账簿</h1></div><div class="line"><button aria-label="页面排版" onclick="layoutOptions()">'+glyph('layout')+'</button><button aria-label="搜索" onclick="go({search:true})">'+icon(6)+'</button><button aria-label="备份" onclick="go({backup:true})">'+icon(9)+'</button></div></header>'
  +gettingStarted()+'<button class="homeTime" onclick="rangeSheet()">'+glyph('date')+'立项日期<b>'+period+'</b>'+glyph('down')+'</button>'
  +'<section class="hero earnings ledgerHero"><div class="ledgerPair">'+figure('总收入',h.income)+figure('总支出',h.out)+'</div>'+figure('净利润',h.profit,'strong')
  +'<div class="smallAmounts"><span>待回 <b>'+yuan(h.ar)+'</b></span><span>待付 <b>'+yuan(h.ap)+'</b></span></div></section>'
@@ -627,7 +627,7 @@ function del(){
  if(data.some(x=>x.t!==2&&refs.some(k=>x[k]===id)))return msg('请先解除关联的'+[...new Set(data.filter(x=>x.t!==2&&refs.some(k=>x[k]===id)).map(x=>kinds[x.t]))].join('、'));
  ask('trash','删除'+kinds[get(id).t]+'？','「'+title(get(id))+'」及其附件关联将被移除。请确认要删除这条记录。','确认删除',()=>{commit(data.filter(a=>a.id!==id).map(a=>{if(a.t!==2)return a;let c={...a};for(let k of ['buy','sell'])if(c[k]===id)delete c[k];return c}));stack=stack.filter(p=>p.id!==id);if(!goBack(true))tab(0)})
 }
-function backup(){return head('数据与备份')+'<section class="card"><b>本机 · '+data.length+' 条业务记录</b><div id="backupState">'+backupHint()+'</div><p>数据只保存在这部手机。卸载应用或清除存储会丢失记录，请先导出备份。</p><button class="primary wide" onclick="pick(2)">导出完整备份 · 单个 ZIP</button><small>包含所有记录、关联关系和原始附件。导出后自动核对文件，明文备份请妥善保管。</small><button class="soft wide" onclick="pick(3)">导入 ZIP 并恢复</button><small>只选择自己导出的 ZIP。核对记录数并确认后才会替换台账。</small>'+historyButton()+'</section><section class="card"><b>使用说明</b><p>先建单位，再建项目。项目可关联已有合同或新建合同。发票只关联合同，自动显示在合同关联的所有项目中。点击项目中的合同即可查看合同详情和约定分期。发票和实际收付款按合同登记，金额以人民币计算。</p><p>信用余额按信用额度减去销售未收款计算。提醒显示在首页，系统通知需在合同详情添加日历事件并保存提醒。</p><p>仅支持关键词搜索，不读取附件正文。附件移除后本地副本可能保留至清除应用数据，不随无关联记录备份。</p><small>松墨账簿 2.4.0 · 本机存储，云端提取可选。早期版本参考柒衡 ERP，详见开源说明。</small><button class="wide" onclick="go({license:true})">开源许可 · MIT 与第三方声明</button></section>'}
+function backup(){return head('数据与备份')+'<section class="card"><b>本机 · '+data.length+' 条业务记录</b><div id="backupState">'+backupHint()+'</div><p>数据只保存在这部手机。卸载应用或清除存储会丢失记录，请先导出备份。</p><button class="primary wide" onclick="pick(2)">导出完整备份 · 单个 ZIP</button><small>包含所有记录、关联关系和原始附件。导出后自动核对文件，明文备份请妥善保管。</small><button class="soft wide" onclick="pick(3)">导入 ZIP 并恢复</button><small>只选择自己导出的 ZIP。核对记录数并确认后才会替换台账。</small>'+historyButton()+'</section><section class="card"><b>使用说明</b><p>先建单位，再建项目。项目可关联已有合同或新建合同。发票只关联合同，自动显示在合同关联的所有项目中。点击项目中的合同即可查看合同详情和约定分期。发票和实际收付款按合同登记，金额以人民币计算。</p><p>信用余额按信用额度减去销售未收款计算。提醒显示在首页，系统通知需在合同详情添加日历事件并保存提醒。</p><p>仅支持关键词搜索，不读取附件正文。附件移除后本地副本可能保留至清除应用数据，不随无关联记录备份。</p><small>松墨账簿 2.4.1 · 本机存储，云端提取可选。早期版本参考柒衡 ERP，详见开源说明。</small><button class="wide" onclick="go({license:true})">开源许可 · MIT 与第三方声明</button></section>'}
 function pick(n){
  const start=()=>{busy(true);Phone.pick(n)};
  if(n===2)ask('backup','导出完整备份','所有记录和原始附件将打包为一个未加密的 ZIP 文件。请选择安全的保存位置。','选择位置',start);
@@ -641,6 +641,7 @@ function restoreReady(){
  }catch(e){Phone.finishRestore(false);msg('未恢复：'+e.message)}
 }
 function render(){
+ if(flowObserver){flowObserver.disconnect();flowObserver=null}
  let p=page;
  root.innerHTML=p.flow?flowPage():p.license?head('开源许可')+'<pre>'+esc(Phone.license())+'</pre>':p.form?form(p.form):p.id?details(get(p.id)):p.backup?backup():p.due?head('到期提醒')+ (deadlines().map(dueRow).join('')||'<div class="empty">暂无到期事项</div>'):p.t===0?home():listing(p.t);
  if(p.flow)mountFlow();
@@ -652,4 +653,5 @@ function render(){
   wireSwipe();results()
  }scrollTo(0,0)
 }
+document.documentElement.classList.toggle("compact",!!Phone.compact?.());
 loadLedger();

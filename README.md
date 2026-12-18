@@ -4,6 +4,8 @@
 
 在 Android 手机上按项目管理合同、发票和收付款。业务记录和附件保存在本机，日常使用不需要服务器。支持 Android 8 及以上版本，建议使用较新的 Android System WebView。
 
+总览右上角点搜索左侧的排版图标，可在「标准」与「紧凑」之间切换。紧凑模式缩小留白，保留字号和页面顺序。安卓端会记住选择，偏好不随账本导出。
+
 ## 先试一笔共用采购
 
 打开 [Playground](https://haowen-xiao.github.io/SongmoLedger/)，在「总览 → 图表统计 → 供货流向桑基图」点选「网络设备集采」的流带。5 万元合同中，书院项目分到 3.5 万元，展厅项目分到 1.5 万元。你还可以在「合同」切换采购和销售，或在「项目」查看各自毛利。
@@ -41,7 +43,7 @@ export BT="$ANDROID_HOME/build-tools/35.0.0"
 bash build.sh
 ```
 
-产物位于 build/SongmoLedger-2.4.0.apk。签名密钥、真实业务记录、附件和 API 密钥均不包含在仓库中。
+产物位于 build/SongmoLedger-2.4.1.apk。签名密钥、真实业务记录、附件和 API 密钥均不包含在仓库中。
 
 ## 测试
 
@@ -53,6 +55,8 @@ node flow-test.cjs
 node smart-test.cjs
 node playground/test.cjs
 ```
+
+运行 `node layout-test.cjs` 可检查两种排版下的 9 种屏幕尺寸。默认使用 macOS 的 Chrome，其他系统请设置 `CHROME` 为浏览器可执行文件路径。
 
 备份测试另需 org.json:json:20240303。将其 JAR 路径设为 JSON_JAR 后运行以下命令。
 

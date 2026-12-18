@@ -13,5 +13,5 @@ javac -encoding UTF-8 --release 8 -classpath "$ANDROID_JAR:ocr/classes.jar" -d b
 (cd build && zip -q app.apk classes.dex)
 (cd ocr && zip -qr ../build/app.apk lib)
 "$BT/zipalign" -f 4 build/app.apk build/aligned.apk
-"$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass env:KEYPASS --out build/SongmoLedger-2.3.1.apk build/aligned.apk
-"$BT/apksigner" verify --verbose build/SongmoLedger-2.3.1.apk
+"$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass env:KEYPASS --out build/SongmoLedger-2.3.2.apk build/aligned.apk
+"$BT/apksigner" verify --verbose build/SongmoLedger-2.3.2.apk

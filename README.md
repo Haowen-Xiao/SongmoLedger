@@ -1,6 +1,16 @@
 # 松墨账簿 · Songmo Ledger
 
+**简体中文** · [English](README.en.md) · **[在线体验 Playground](https://haowen-xiao.github.io/SongmoLedger/)**
+
 在 Android 手机上按项目管理合同、发票和收付款。业务记录和附件保存在本机，日常使用不需要服务器。支持 Android 8 及以上版本，建议使用较新的 Android System WebView。
+
+## 先试一笔共用采购
+
+打开 [Playground](https://haowen-xiao.github.io/SongmoLedger/)，在「总览 → 图表统计 → 供货流向桑基图」点选「网络设备集采」的流带。5 万元合同中，书院项目分到 3.5 万元，展厅项目分到 1.5 万元。你还可以在「合同」切换采购和销售，或在「项目」查看各自毛利。
+
+演示使用虚构数据，刷新页面或点击「重置演示」即可还原。请勿输入真实资料。文件、语音、日历与云端 AI 仅在安卓端可用。
+
+本地体验只需要 Node.js，在仓库根目录运行 `npm ci` 和 `node playground/build.cjs`，然后用浏览器打开 `build/playground/index.html`。
 
 ## 使用
 
@@ -30,7 +40,7 @@ export BT="$ANDROID_HOME/build-tools/35.0.0"
 bash build.sh
 ```
 
-产物位于 build/SongmoLedger-2.3.1.apk。签名密钥、真实业务记录、附件和 API 密钥均不包含在仓库中。
+产物位于 build/SongmoLedger-2.3.2.apk。签名密钥、真实业务记录、附件和 API 密钥均不包含在仓库中。
 
 ## 测试
 
@@ -40,6 +50,7 @@ node test.cjs
 node project-test.cjs
 node flow-test.cjs
 node smart-test.cjs
+node playground/test.cjs
 ```
 
 备份测试另需 org.json:json:20240303。将其 JAR 路径设为 JSON_JAR 后运行以下命令。

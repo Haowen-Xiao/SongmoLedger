@@ -1,7 +1,7 @@
 nav{gap:3px}.business{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.business .tile{font-size:14px;padding:14px 1px}.projectName{font-size:21px;font-weight:700;line-height:1.35;margin:5px 0 8px}.tags{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}.tags em{font-weight:500;font-size:12px}.tags .done{color:#486078;background:#e6edf4}.tags .warn{background:#fff1d9;color:#905319}.tags .late{color:#ad361c;background:#ffe6df}.overview .line strong{font-size:26px}.overview .line b{font-size:13px;color:#cff5e3}.overview{margin-top:14px;padding:16px}.balances .card{padding:12px;margin:10px 0}.balances b{font-size:17px}.track{margin:9px 0 5px;height:5px;background:#e7efef;border-radius:6px;overflow:hidden}.track i{display:block;height:100%;background:#15927e;border-radius:6px}
 .subnav{position:sticky;top:0;display:flex;padding:6px 0 0;background:#f3f6f8;z-index:1;border-bottom:1px solid #dce4e6}.subnav button{background:none;font-size:15px;flex:1;padding:11px 0 9px;color:#66808b;border-radius:0;border-bottom:3px solid transparent}.subnav .active{border-color:#007363;color:#007363}.pr .line b{font-size:17px}.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding-top:10px;border-top:1px solid #e7edef;font-size:13px}.metrics small{margin:0 0 4px}.metrics div:last-child{color:#006c60}.vendor{padding:13px;background:white;border-radius:16px;margin:12px 0}.vendor .row{background:#f4f7f8;margin-top:12px}.linkcard .track+.line{font-size:13px;margin-top:9px}.linkcard .line svg,.pr svg{flex:none;color:#738790;width:18px}
 .splitline{margin:12px 0 6px;font-size:14px}.projectEmpty h2{margin:8px 0;color:#173e42}.projectEmpty svg{color:#178573;width:32px;height:32px}.projectEmpty button{margin:20px 0 0}.projectFilters{display:flex;gap:4px;margin:14px 0 8px;overflow-x:auto}.projectFilters button{padding:9px 7px;white-space:nowrap;font-size:13px;flex:1;border-radius:12px}.projectFilters [aria-pressed=true]{background:#006e60;color:white}
-#segments.projectFilters:before{display:none}#segments.projectFilters button{padding:10px 6px;font-size:13px;background:white}#segments.projectFilters [aria-pressed=true]{color:#fff;background:#006e60}
+#segments.projectFilters:before{display:none}#segments.projectFilters button{min-width:max-content;padding:10px 6px;font-size:13px;background:white}#segments.projectFilters [aria-pressed=true]{color:#fff;background:#006e60}
 #area{min-height:44vh}.hero.overview .line{flex-wrap:wrap;gap:4px}.overview .line b{margin-bottom:8px}#area h2 button{white-space:nowrap}
 
 .smallAmounts{display:flex;align-items:center;flex-wrap:wrap;gap:6px 0;font-size:13px;color:#627a83;font-weight:400;line-height:1.45}
@@ -26,7 +26,7 @@ nav{gap:3px}.business{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.bus
 .focus .rate{font-size:14px;color:#c6efe4}
 .fold{overflow:hidden}.fold summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;list-style:none;gap:8px;font-size:14px;color:#356158;padding:13px 0;font-weight:550}
 .fold summary::-webkit-details-marker{display:none}
-.fold summary svg{width:17px;height:17px;transition:transform .16s}
+.fold summary svg{width:17px;height:17px}
 .fold[open]>summary svg{transform:rotate(180deg)}
 .fold.box{background:white;padding:1px 15px;margin:10px 0;border-radius:15px}
 .box>summary{font-size:15px;color:#203c44}

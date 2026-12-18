@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self' about:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>松墨账簿 · Songmo Ledger Playground</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 72% 50%,#cef0de,transparent 53%),#f5f6f0;color:#193d3a;font:16px/1.65 system-ui,sans-serif}
+main{min-height:100vh;display:flex;align-items:center;justify-content:center;gap:clamp(28px,8vw,135px);padding:32px}
+aside{width:min(39vw,424px)}
+header{display:flex;align-items:center;gap:10px;color:#00665c;font-weight:750;font-size:13px;letter-spacing:1.5px}
+header svg{width:38px}
+button,a{font:inherit;cursor:pointer;color:#126d61}
+button{background:none;border:0;padding:0}
+header button{margin-left:auto;font-size:14px}
+h1{font-size:clamp(36px,4.7vw,65px);line-height:1.1;margin:34px 0 18px;letter-spacing:-.035em}
+p{color:#4f6868;margin:0 0 22px}
+section{border-top:1px solid #bfd3c9}
+section button{display:flex;text-align:left;gap:18px;width:100%;padding:14px 5px;border-bottom:1px solid #bfd3c9;align-items:center}
+section span{flex:1;font-weight:700;color:#133f37}
+section button:hover{background:#deeee6}
+small{display:block;font-weight:400;color:#56716b;font-size:13px}
+i{font:14px monospace;color:#498778}
+footer{display:flex;justify-content:space-between;font-size:14px;align-items:center;margin:22px 0 13px}
+#reset{background:#0a695d;color:white;padding:8px 16px;border-radius:22px;font-weight:600}
+iframe{display:block;background:#f3f6f8;border:8px solid #153d39;width:min(425px,49vw);height:clamp(570px,88vh,890px);border-radius:36px;box-shadow:0 16px 52px #154b3a29}
+@media(max-width:760px){main{display:block;padding:0}aside{width:100%;display:flex;align-items:center;justify-content:space-between;padding:0 15px;height:58px}header{font-size:11px;letter-spacing:.5px;gap:6px}header svg{width:28px}h1,p,section,footer a,aside>small,#lang{display:none}footer{margin:0}iframe{width:100%;height:calc(100vh - 58px);height:calc(100dvh - 58px);border:0;border-radius:0;box-shadow:none}#reset{padding:6px 12px;font-size:13px}}
+</style>
+<main>
+<aside>
+<header><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#09685b"/><path fill="#fffcec" d="M9 11Q9 8 12 8H31V31H12Q9 31 9 28Z"/><path fill="#ecac3e" d="M24 8H28V17L26 15L24 17Z"/><path fill="#09685b" d="M19 11L14 18H17L12 24H18V27H20V24H26L21 18H24Z"/></svg> SONGMO / PLAYGROUND<button id="lang">English</button></header>
+<h1 data-en="Songmo Ledger">松墨账簿</h1>
+<p data-en="Explore two projects in the Chinese Android interface. See how a shared purchase affects the margin of each project.">两笔项目共用一份采购合同。试着看看每笔项目分到了多少成本，又赚了多少钱。</p>
+<section>
+<button data-go="projects"><i>01</i><span><b data-en="Project margins">看项目毛利</b><small data-en="Compare revenue, costs and outstanding bills.">比较收入、支出和未结款项</small></span>↗</button>
+<button data-go="contracts"><i>02</i><span><b data-en="Filter contracts">筛选合同</b><small data-en="Switch between purchases (采购) and sales (销售).">切换采购与销售，查看发票和分期</small></span>↗</button>
+<button data-go="flow"><i>03</i><span><b data-en="Trace purchases">追踪采购流向</b><small data-en="Click a ribbon to inspect its share of the contract.">点按桑基图中的流带，查看合同占比</small></span>↗</button>
+</section>
+<footer><button id="reset" data-en="Reset demo">重置演示</button><a href="https://github.com/Haowen-Xiao/SongmoLedger">GitHub ↗</a></footer>
+<small data-en="Fictional data only. Changes disappear on refresh. File access, voice, calendar and cloud AI are disabled.">仅供体验，请勿填写真实资料。刷新后恢复示例数据。文件、语音、日历和云端 AI 在演示中不可用。</small>
+</aside>
+<iframe title="松墨账簿 Android 演示" sandbox="allow-scripts"></iframe>
+</main>
+<script>
+const source=/*APP*/;
+const frame=document.querySelector('iframe');
+function reset(){frame.srcdoc=source}
+reset();
+document.querySelector('#reset').onclick=reset;
+for(const link of document.querySelectorAll('[data-go]'))link.onclick=()=>frame.contentWindow.postMessage(link.dataset.go,'*');
+const language=document.querySelector('#lang');
+function setEnglish(english){
+ document.documentElement.lang=english?'en':'zh-CN';
+ for(const el of document.querySelectorAll('[data-en]')){
+  if(!el.dataset.zh)el.dataset.zh=el.textContent;
+  el.textContent=english?el.dataset.en:el.dataset.zh
+ }
+ language.textContent=english?'中文':'English'
+}
+language.onclick=()=>setEnglish(document.documentElement.lang!=='en');
+setEnglish(location.hash==='#en');
+</script>
+</html>

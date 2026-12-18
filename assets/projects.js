@@ -1,10 +1,10 @@
 // Project contracts, source allocations, installments, expenses, optional suppliers.
-const belongs=(p,t)=>list(t).filter(x=>x.project===p.id);
-const parts=(b,t)=>list(t).filter(x=>x.part===b.id);
+const belongs=(p,t)=>rel('project',t,p.id);
+const parts=(b,t)=>rel('part',t,b.id);
 const useOf=(b,t)=>parts(b,8).filter(x=>get(x.source).t===t);
 const used=(b,t)=>sum(useOf(b,t));
-const available=c=>c.amount-sum(list(7).filter(b=>b.contract===c.id));
-const unassigned=x=>x.amount-sum(list(8).filter(r=>r.source===x.id));
+const available=c=>c.amount-sum(linked(c.id,7));
+const unassigned=x=>x.amount-sum(rel('source',8,x.id));
 const projectOf=x=>get(x.project||get(x.part)?.project);
 const projectRole=x=>x.role!=='供应商',vendorRole=x=>x.role!=='客户';
 const moneyText=v=>(v/100).toFixed(2);
@@ -107,7 +107,7 @@ function projectResults(){
  if(k==='az'||k==='za')results.sort((a,b)=>a.p.name.localeCompare(b.p.name,'zh-CN')*(k==='az'?1:-1));
  if(['ar','ap','income','profit'].includes(k))results.sort((a,b)=>b[k]-a[k]+(k==='ap'?b.owing-a.owing:0));
  $('totals').textContent=results.length+' 个项目';
- $('rows').innerHTML=results.map(s=>projectRow(s.p,s)).join('')||'<div class="empty projectEmpty">'+icon(10)+'<h2>'+(list(6).length?'暂无匹配项目':'从一个客户开始')+'</h2><small>'+(list(6).length?'试试其他分类或关键词':'关联客户合同和采购合同，汇总项目收支')+'</small>'+(!list(6).length?'<button class="primary" onclick="edit(6)">＋ 新建项目</button>':'')+'</div>'
+ $('rows').innerHTML=visibleRows(results,s=>projectRow(s.p,s))||'<div class="empty projectEmpty">'+icon(10)+'<h2>'+(list(6).length?'暂无匹配项目':'从一个客户开始')+'</h2><small>'+(list(6).length?'试试其他分类或关键词':'关联客户合同和采购合同，汇总项目收支')+'</small>'+(!list(6).length?'<button class="primary" onclick="edit(6)">＋ 新建项目</button>':'')+'</div>'
 }
 const jump=(id,text)=>'<button class="link" onclick="detail(\''+id+'\')">'+esc(text)+' ›</button>';
 const plus=(action,label)=>'<button class="soft pill" onclick="'+action+'">＋ '+label+'</button>';
@@ -321,7 +321,7 @@ function completeProjectSave(x){
  const adds=[x],replaced=new Set([x.id]);
  if(x.t===4&&draft.nextVendor)adds.push(vendorLink(draft.nextVendor,x.id));
  if(draft.id&&x.t===3&&x.amount!==draft.amount){
-  const matches=list(8).filter(r=>r.source===x.id);
+  const matches=rel('source',8,x.id);
   if(matches.length===1&&matches[0].amount===draft.amount&&get(matches[0].part).amount===get(draft.contract).amount){
    adds.push({...matches[0],amount:x.amount});replaced.add(matches[0].id)
   }

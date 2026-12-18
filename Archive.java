@@ -27,13 +27,34 @@ final class Archive {
    }
   }return set;
  }
+ static void verifyFile(File root,String id,String expected)throws Exception{
+  File f=new File(root,id);
+  String actual;
+  try(InputStream in=new FileInputStream(f)){actual=digest(in,null,MAXFILE);}
+  if(expected!=null&&!expected.equals(actual))throw new IOException("attachment conflict");
+  remember(root,id,actual);
+ }
+ static void remember(File root,String id,String sha)throws Exception{
+  File dir=new File(root,"attachment-hashes");LedgerStore.directory(dir);
+  File stamp=new File(dir,id);
+  if(stamp.exists()){
+   if(!sha.equals(new String(LedgerStore.bytes(stamp),StandardCharsets.UTF_8)))
+    throw new LedgerStore.Fault("附件与原件校验值不符，请保留现有备份");
+  }else{
+   File tmp=File.createTempFile("sum-",".tmp",dir);
+   try{
+    byte[] bytes=sha.getBytes(StandardCharsets.UTF_8);
+    LedgerStore.writeVerified(tmp,bytes,LedgerStore.hash(bytes));LedgerStore.atomic(tmp,stamp);
+   }finally{tmp.delete();}
+  }
+ }
  static void export(String data,File root,OutputStream dest)throws Exception{
   try(ZipOutputStream z=new ZipOutputStream(new BufferedOutputStream(dest))){
    JSONObject sums=new JSONObject();
    z.putNextEntry(new ZipEntry(DATA));sums.put(DATA,digest(new ByteArrayInputStream(data.getBytes(StandardCharsets.UTF_8)),z,LIMIT));z.closeEntry();
    for(String id:ids(data)){
     z.putNextEntry(new ZipEntry(id));
-    try(InputStream i=new FileInputStream(new File(root,id))){sums.put(id,digest(i,z,MAXFILE));}
+    try(InputStream i=new FileInputStream(new File(root,id))){String sha=digest(i,z,MAXFILE);remember(root,id,sha);sums.put(id,sha);}
     z.closeEntry();
    }
    z.putNextEntry(new ZipEntry(INDEX));z.write(sums.toString().getBytes(StandardCharsets.UTF_8));z.closeEntry();
@@ -43,11 +64,32 @@ final class Archive {
   String data;File stage;boolean legacy;Map<String,String> sums=new HashMap<>();
   public void close(){if(stage!=null){File[] files=stage.listFiles();if(files!=null)for(File f:files)f.delete();stage.delete();}}
   void install(File root)throws Exception{
-   for(String id:ids(data)){
+   Set<String> all=ids(data),replace=new HashSet<>();
+   for(String id:all){
     File to=new File(root,id),src=new File(stage,id);
+    File stamp=new File(new File(root,"attachment-hashes"),id);
+    String expected=sums.get(id);
+    if(stamp.exists()&&!expected.equals(new String(LedgerStore.bytes(stamp),StandardCharsets.UTF_8)))
+     throw new LedgerStore.Fault("备份附件与原件校验值冲突，未恢复");
     if(to.exists()){
-     try(InputStream in=new FileInputStream(to)){if(!sums.get(id).equals(digest(in,null,MAXFILE)))throw new IOException("conflict");}
-    }else if(!src.renameTo(to))throw new IOException("move");
+     try(InputStream in=new FileInputStream(to)){
+      if(expected.equals(digest(in,null,Long.MAX_VALUE))){remember(root,id,expected);continue;}
+     }
+     if(!stamp.isFile())throw new LedgerStore.Fault("同名附件内容不同，无法确认原件，未恢复");
+    }
+    replace.add(id);
+    try(InputStream in=new FileInputStream(src)){
+      if(!sums.get(id).equals(digest(in,null,MAXFILE)))throw new IOException("staging");
+     }
+   }
+   for(String id:replace){
+    File to=new File(root,id);
+    if(to.exists()){
+     File bad=new File(root,"damaged-"+UUID.randomUUID());
+     java.nio.file.Files.copy(to.toPath(),bad.toPath());
+    }
+     LedgerStore.atomic(new File(stage,id),to);
+     verifyFile(root,id,sums.get(id));
    }
   }
  }
@@ -68,10 +110,10 @@ final class Archive {
        ByteArrayOutputStream out=new ByteArrayOutputStream();
        String hash=digest(in,out,LIMIT);
        if(name.equals(INDEX))idx=new JSONObject(out.toString("UTF-8"));
-       else{if(p.data!=null)throw new IOException();p.legacy=name.equals(OLD);p.data=out.toString("UTF-8");p.sums.put(name,hash);}
+       else{if(p.data!=null)throw new IOException();p.legacy=name.equals(OLD);p.data=LedgerStore.decode(out.toByteArray());p.sums.put(name,hash);}
       }else if(name.matches("[a-f0-9-]{36}")){
-       try(OutputStream out=stage?new FileOutputStream(new File(p.stage,name)):null){
-        p.sums.put(name,digest(in,out,Math.min(MAXFILE,cache.getUsableSpace()-16777216)));
+       try(FileOutputStream out=stage?new FileOutputStream(new File(p.stage,name)):null){
+        p.sums.put(name,digest(in,out,Math.min(MAXFILE,cache.getUsableSpace()-16777216)));if(out!=null)out.getFD().sync();
        }
       }else throw new IOException("unexpected file");
       if(crc.getValue()!=e.getCrc())throw new IOException("crc");

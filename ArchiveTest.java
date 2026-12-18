@@ -32,7 +32,7 @@ public class ArchiveTest {
   }
   String data=a.toString();byte[] zip=export(data,root);
   try(Archive.Pending p=Archive.check(new ByteArrayInputStream(zip),cache,true)){check(data.equals(p.data));p.install(target);p.install(target);}
-  check(Arrays.equals(content,Files.readAllBytes(new File(target,id).toPath())));check(new File(target,empty).isFile());check(target.list().length==2);
+  check(Arrays.equals(content,Files.readAllBytes(new File(target,id).toPath())));check(new File(target,empty).isFile());check(target.list().length==3);
   bad(Arrays.copyOf(zip,zip.length-8),cache);
   Map<String,byte[]> m=new HashMap<>();try(ZipInputStream z=new ZipInputStream(new ByteArrayInputStream(zip))){ZipEntry e;while((e=z.getNextEntry())!=null)m.put(e.getName(),z.readAllBytes());}
   m.put(id,new byte[]{1});bad(pack(m),cache);m.put(id,content);m.remove(empty);bad(pack(m),cache);
@@ -40,6 +40,6 @@ public class ArchiveTest {
   m.put(Archive.OLD,m.remove(Archive.DATA));try(Archive.Pending p=Archive.check(new ByteArrayInputStream(pack(m)),cache,true)){check(p.legacy&&data.equals(p.data));}
   m.put("../x",content);bad(pack(m),cache);check(cache.list().length==0);
   System.out.println("PASS ZIP: unchanged JSON, attachment bytes, IDs, duplicate references, empty files, v1, corrupt/truncated/missing/unsafe content rejected");
-  for(File f:target.listFiles())f.delete();target.delete();cache.delete();for(File f:root.listFiles())f.delete();root.delete();
+  LedgerStoreTest.wipe(root);
  }
 }

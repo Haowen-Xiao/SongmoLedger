@@ -22,6 +22,7 @@ To run the demo locally with Node.js, run `npm ci` and `node playground/build.cj
 ## Data and privacy
 
 - Export one **unencrypted ZIP** from Overview. It contains saved records and linked files. Keep it secure. Restoring replaces the ledger. Uninstalling the app or clearing storage removes local data. Each attachment can be up to 100 MB.
+- Each save verifies a local mirror and retains up to 12 previous versions. Open 数据与备份 → 查看本机历史版本 to undo mistakes. If integrity checks fail, normal writes stop until recovery from history or ZIP. Versions share attachments. The JSON ledger is limited to 16 MiB. Keep multiple verified ZIPs securely off the phone. There is no automatic cloud backup.
 - The original package ID `cn.weiye.ledger` and archive entry names preserve compatibility. In-place upgrades require the same signing key. Verify a backup before switching signatures.
 - On-device OCR reads images and the first three pages of PDFs. The app also extracts DOCX body text and UTF-8 text files. Review suggestions before saving.
 - System dictation may use the network. Optional cloud extraction requires a Chat Completions-compatible HTTPS endpoint, model and API key. Only the reviewed text and field definitions are sent after confirmation. The key stays in process memory. Keep credentials out of the repository.
@@ -40,7 +41,7 @@ export BT="$ANDROID_HOME/build-tools/35.0.0"
 bash build.sh
 ```
 
-The build produces `build/SongmoLedger-2.3.2.apk`. The repository excludes signing credentials, real ledger data, attachments and API keys.
+The build produces `build/SongmoLedger-2.4.0.apk`. The repository excludes signing credentials, real ledger data, attachments and API keys.
 
 ## Tests
 
@@ -57,8 +58,10 @@ The archive tests also require `org.json:json:20240303`. Set `JSON_JAR` to its J
 
 ```bash
 mkdir -p build/archive-test
-javac -cp "$JSON_JAR" -d build/archive-test Archive.java ArchiveTest.java
+javac -cp "$JSON_JAR" -d build/archive-test Archive.java LedgerStore.java ArchiveTest.java LedgerStoreTest.java
 java -cp "build/archive-test:$JSON_JAR" cn.weiye.ledger.ArchiveTest
+java -cp "build/archive-test:$JSON_JAR" cn.weiye.ledger.LedgerStoreTest
+node stress-test.cjs
 ```
 
 ## Credits and license

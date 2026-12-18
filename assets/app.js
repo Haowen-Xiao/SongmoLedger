@@ -19,11 +19,102 @@ const fields={
  5:['name 发票号码 !','contract 关联合同 contract','amount 发票金额 money!','date 开票日期 date!','device 关联设备 device','detail 发票内容']
 };
 for(let k in fields)fields[k]=fields[k].concat('note 备注 memo').map(x=>x.split(' '));
-let data=JSON.parse(Phone.load()),stack=[],page={t:0},draft,files=[],timer;
-const list=t=>data.filter(x=>x.t===t), get=id=>data.find(x=>x.id===id), title=x=>x?.name|| (x?.t===3?(get(x.contract)?.side==='采购'?'付款':'收款')+' · '+get(x.contract)?.name:'未关联');
+let data=[],stack=[],page={t:0},draft,files=[],timer;
+// In-memory indexes belong to one successfully committed array. Do not mutate cached arrays.
+let indexed,byId,groups;
+function lookup(){
+ if(indexed!==data){
+  byId=new Map();groups=new Map();
+  for(const row of data){
+   byId.set(row.id,row);
+   for(const key of ['t','project','contract','part','source','org']){
+    if(!row[key])continue;
+    const k=key==='t'?row.t:key+':'+row.t+':'+row[key];
+    if(!groups.has(k))groups.set(k,[]);
+    groups.get(k).push(row)
+   }
+  }
+  indexed=data
+ }
+}
+function rel(key,t,id){lookup();return (groups.get(key+':'+t+':'+id)||[]).slice()}
+function list(t){lookup();return (groups.get(t)||[]).slice()}
+function get(id){lookup();return byId.get(id)}
+function noticeTime(time){return new Date(time).toLocaleString('zh-CN',{hour12:false})}
+function storageError(){return Phone.errorMessage?.()||'保存失败，请检查手机空间'}
+function backupInfo(){
+ if(!Phone.backupStatus)return null;
+ try{return JSON.parse(Phone.backupStatus())}catch(e){return {}}
+}
+function backupHint(){
+ const info=backupInfo();
+ if(!info)return '';
+ const label=!info.time?'还没有已核验的导出记录':info.current?'当前账本已导出并核验':'账本有新改动，请重新导出';
+ return '<div class="backupState"><b>'+label+'</b><small>'+(info.time?'上次导出 '+esc(noticeTime(info.time))+'。':'')+'请把 ZIP 另存到电脑或可信的其他设备，手机丢失时才能找回。</small></div>'
+}
+function refreshBackupStatus(){if($('backupState'))$('backupState').innerHTML=backupHint()}
+function gettingStarted(){
+ if(!data.length)return '<section class="card starter"><small>第一次使用</small><h2>先添加一家客户或供应商</h2><p>建好单位后，可以建项目、签合同，再登记发票和收付款。</p><button class="wide primary" onclick="edit(4)">＋ 添加第一家往来单位</button>'+(Phone.versions?'<button class="soft wide" onclick="go({backup:true})">已有账本？从备份或历史版本恢复</button>':'')+'</section>';
+ if(!list(1).length&&!list(6).length)return '<section class="card starter"><b>下一步，记录第一笔业务</b><small>项目按客户归集收支。只有采购时，可以先建合同。</small><div class="line"><button class="soft wide" onclick="edit(6)">新建项目</button><button class="soft wide" onclick="edit(1)">新建合同</button></div></section>';
+ return ''
+}
+function backupReminder(){
+ if(!data.length)return '';
+ const info=backupInfo();
+ if(!info||info.current)return '';
+ return '<button class="backupRemind" onclick="go({backup:true})">'+glyph('backup')+'<span>'+(info.time?'有改动尚未导出':'建议导出首份完整备份')+'</span>'+glyph('next')+'</button>'
+}
+function historyButton(){
+ return Phone.versions?'<button class="wide soft" onclick="openHistory()">查看本机历史版本</button><small>保留最近 12 次保存前的账本，与当前账本共用附件。卸载、清除存储或丢失手机后无法通过本机历史找回。</small>':''
+}
+function openHistory(){
+ let rows;
+ try{rows=JSON.parse(Phone.versions())}catch(e){}
+ if(!Array.isArray(rows))return msg('历史目录无法读取，请保留应用数据');
+ panel('本机历史版本','<div class="panelBody choices"><small>按保存时间从新到旧排列，点选后先核对，再决定是否替换。</small>'+
+ (rows.length?rows.map((r,i)=>'<button data-version="'+i+'"><span>'+esc(noticeTime(r.time))+'<small>'+r.count+' 条记录</small></span>'+glyph('next')+'</button>').join(''):'<p>暂无其他版本。下一次保存后可以在这里找回之前的记录。</p>')+'</div>');
+ activePanel.layer.querySelectorAll('[data-version]').forEach(btn=>btn.onclick=()=>{
+  const r=rows[btn.dataset.version];hidePanel(false);
+  try{
+   const raw=JSON.parse(Phone.inspect(r.id));
+   if(!raw)throw Error(storageError());
+   const a=readLedger(raw);
+   confirmRecovery(a,'恢复本机历史版本？',()=>Phone.rollback(r.id),()=>{},noticeTime(r.time))
+  }catch(e){msg('未恢复：'+e.message)}
+ })
+}
+function recoveryScreen(){
+ data=[];page={recovery:true};stack=[];busy(false);
+ root.innerHTML='<section class="card starter"><h2>账本暂时无法读取</h2><p>已暂停写入，避免用空账覆盖原记录。请勿卸载应用或清除存储。</p><button class="primary wide" onclick="loadLedger()">重新读取</button>'+historyButton()+'<button class="wide soft" onclick="pick(3)">从完整 ZIP 恢复</button></section>'
+}
+function loadLedger(){
+ try{
+  const raw=JSON.parse(Phone.load());
+  if(!Array.isArray(raw))throw Error();
+  data=readLedger(raw);tab(0)
+ }catch(e){recoveryScreen()}
+}
+function confirmRecovery(a,title,accept,cancel,when=''){
+ const ids=new Set();
+ for(const row of a)for(const file of row.files)ids.add(file.id);
+ const summary=[6,1,5,4].map(t=>kinds[t]+' '+a.filter(x=>x.t===t).length).join(' · ');
+ const empty=!a.length&&data.length;
+ const note=(when?when+'\n':'')+a.length+' 条记录，'+ids.size+' 个附件\n'+summary+'\n'+
+  (page.recovery?'恢复后会重新打开账本。':'将替换本机 '+data.length+' 条记录，不会合并。');
+ const apply=()=>{
+  if(!accept())throw Error(storageError());
+  data=a;for(let k in viewState)delete viewState[k];homeRange=periodOptions()[0];chartRange=null;
+  tab(0);msg('已恢复 '+a.length+' 条记录、'+ids.size+' 个附件')
+ };
+ ask('restore',title,note,empty?'继续核对':'确认恢复',()=>{
+  if(empty)ask('restore','这是一个空账本','继续会清空当前账本的所有记录。请先确认有另一份完整备份。','恢复为空账本',apply,cancel);
+  else apply()
+ },cancel)
+}
+const title=x=>x?.name|| (x?.t===3?(get(x.contract)?.side==='采购'?'付款':'收款')+' · '+get(x.contract)?.name:'未关联');
 const today=()=>{let d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
 const yuan=n=>'¥'+(n/100).toLocaleString('zh-CN',{minimumFractionDigits:n%100?2:0,maximumFractionDigits:2}),sum=(a,k='amount')=>a.reduce((v,r)=>v+(r[k]||0),0);
-const linked=(id,t)=>list(t).filter(x=>x.contract===id), paid=x=>sum(linked(x.id,3)),left=x=>x.amount-paid(x), contracts=s=>list(1).filter(x=>x.side===s),balance=s=>contracts(s).reduce((v,x)=>v+left(x),0);
+const linked=(id,t)=>rel('contract',t,id), paid=x=>sum(linked(x.id,3)),left=x=>x.amount-paid(x), contracts=s=>list(1).filter(x=>x.side===s),balance=s=>contracts(s).reduce((v,x)=>v+left(x),0);
 const isMoney=k=>['amount','cost','price','limit','settled'].includes(k),refs=['org','contract','buy','sell','device','project','part','source'];
 function msg(s){clearTimeout(timer);$('toast').innerHTML=glyph(/已保存|已恢复|备份完成/.test(s)?'check':'info')+'<span>'+esc(s)+'</span>';$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,3200)}
 function busy(v){$('mask').hidden=!v}
@@ -32,7 +123,7 @@ function go(p){
  if(get(page.id)?.t===1)prev.openGroups=Array.from(root.querySelectorAll('details[open]>summary'),el=>el.textContent);
  stack.push(prev);page=p;render()
 }
-function goBack(force=false){if(activePanel){hidePanel();return true}if(!$('mask').hidden)return true;if(!force&&page.form&&formSnapshot()!==page.initial){ask('leave','放弃本次编辑？','离开后，刚才填写但未保存的内容将丢失。','放弃编辑',()=>goBack(true));return true}if(!stack.length){if(page.t){tab(0);return true}return false;}if(page.importIds)for(const id of page.importIds)Phone.discard(id);page=stack.pop();render();scrollTo(0,page.y||0);return true}
+function goBack(force=false){if(activePanel){hidePanel();return true}if(!$('mask').hidden)return true;if(!force&&page.form&&(formSnapshot()!==page.initial||page.smartText?.trim())){ask('leave','放弃本次编辑？','离开后，刚才填写但未保存的内容将丢失。','放弃编辑',()=>goBack(true));return true}if(!stack.length){if(page.t){tab(0);return true}return false;}if(page.importIds)for(const id of page.importIds)Phone.discard(id);page=stack.pop();render();scrollTo(0,page.y||0);return true}
 function tab(t){page={t,...viewState[t]};stack=[];render()}
 function detail(id){const x=get(id);go({id:x?.t===7?x.contract:id})}
 function edit(t,id='',pre={}){
@@ -129,14 +220,15 @@ function home(){
  const figure=(name,n,tag='b')=>'<div><small>'+name+'</small><'+tag+' style="font-size:min('+(tag==='b'?26:31)+'px,'+((tag==='b'?60:128)/yuan(n).length)+'vw)">'+yuan(n)+'</'+tag+'></div>';
  const group=(name,items)=>'<details class="dueGroup"><summary>'+name+'<span>'+items.length+' 笔</span>'+glyph('down')+'</summary>'+(items.map(dueRow).join('')||'<small>暂无'+name+'款项</small>')+'</details>';
  return '<header><div><div class="tag">SONGMO　/　单机版</div><h1>松墨账簿</h1></div><div class="line"><button aria-label="搜索" onclick="go({search:true})">'+icon(6)+'</button><button aria-label="备份" onclick="go({backup:true})">'+icon(9)+'</button></div></header>'
- +'<button class="homeTime" onclick="rangeSheet()">'+glyph('date')+'立项日期<b>'+period+'</b>'+glyph('down')+'</button>'
+ +gettingStarted()+'<button class="homeTime" onclick="rangeSheet()">'+glyph('date')+'立项日期<b>'+period+'</b>'+glyph('down')+'</button>'
  +'<section class="hero earnings ledgerHero"><div class="ledgerPair">'+figure('总收入',h.income)+figure('总支出',h.out)+'</div>'+figure('净利润',h.profit,'strong')
  +'<div class="smallAmounts"><span>待回 <b>'+yuan(h.ar)+'</b></span><span>待付 <b>'+yuan(h.ap)+'</b></span></div></section>'
+ +backupReminder()
  +(h.empty?'<small class="noProjects">这段时间没有立项，点上方日期可调整范围</small>':'')
  +'<h2>业务台账</h2><div class="grid business">'+[6,4,1,5].map(i=>'<button class="tile" onclick="tab('+i+')">'+icon(i===6?10:i)+(i===4?'往来单位':kinds[i])+'</button>').join('')+'</div>'
  +'<h2>到期统计</h2><section class="dueBox">'+group('已到期未结',h.due)+group('未到期',h.future)+'</section>'
  +flowEntry()
- +(!data.length?'<button class="primary wide" onclick="edit(4)">＋ 添加第一家往来单位</button>':'')+'<button class="wide" onclick="go({backup:true})">备份与恢复</button>'+nav(0)
+ +'<button class="wide" onclick="go({backup:true})">备份与恢复</button>'+nav(0)
 }
 function chip(text,style=''){
  return text?'<span class="chip '+style+'">'+esc(text)+'</span>':''
@@ -358,6 +450,12 @@ function summary(){
  }
  return {stat,total}
 }
+function visibleRows(items,draw){
+ const key=JSON.stringify([page.t,page.filter,page.sort,$('q').value]);
+ if(page.resultKey!==key){page.resultKey=key;page.limit=60}
+ const n=page.limit;
+ return items.slice(0,n).map(draw).join('')+(items.length>n?'<button class="wide soft" id="moreRows" onclick="page.limit+=60;results()">显示更多 · 已显示 '+n+' / '+items.length+'</button>':'')
+}
 function results(){
  if(page.t===6)return projectResults();
  let q=$('q').value.toLowerCase().trim().split(/\s+/),t=page.t,i=page.filter||0,key=page.sort||'recent';
@@ -383,7 +481,7 @@ function results(){
   return (value(b)||0)-(value(a)||0)
  });
  $('totals').textContent=hits.length+' 条'+(hits.length>1&&[1,5].includes(t)?'  ·  合计 '+yuan(sum(hits)):'');
- $('rows').innerHTML=hits.map(x=>row(x,stat.get(x.id))).join('')||'<div class="empty">'+(q[0]?'没有匹配的记录':'此分类暂无记录')+'<small>'+(q[0]?'请更换关键词或筛选条件':'点击右上角新增')+'</small></div>'
+ $('rows').innerHTML=visibleRows(hits,x=>row(x,stat.get(x.id)))||'<div class="empty">'+(q[0]?'没有匹配的记录':'此分类暂无记录')+'<small>'+(q[0]?'请更换关键词或筛选条件':'点击右上角新增')+'</small></div>'
 }
 function listing(t){
  const names=segmentNames[t],i=page.filter||0,key=page.sort||'recent';
@@ -479,9 +577,9 @@ function valid(a,legacy=false){
   if(Object.keys(x).some(k=>!['id','t','files',...(x.t===4?['contacts']:[]),...fields[x.t].map(i=>i[0])].includes(k)))fail();
   for(let f of x.files)if(typeof f.name!=='string'||typeof f.type!=='string'||!/^[a-f0-9-]{36}$/.test(f.id))fail();
   for(let [k,l,ty=''] of fields[x.t]){
-   let v=x[k];if(v==null||v===''){if(ty.endsWith('!')||k==='org'||k==='contract')fail('请填写'+l);continue}
+   let v=x[k];if(v==null||v===''){if(ty.endsWith('!')||ty.includes('/')||k==='org'||k==='contract')fail('请填写'+l);continue}
    if(isMoney(k)){if(!Number.isSafeInteger(v)||v<0||v>=1e12||k==='amount'&&!v)fail('请核对'+l);continue}
-   if(typeof v!=='string'||ty.includes('/')&&!ty.split('/').includes(v)||ty.startsWith('date')&&!/^\d{4}-\d\d-\d\d$/.test(v))fail('请核对'+l)
+   if(typeof v!=='string'||ty.endsWith('!')&&!v.trim()||ty.startsWith('date')&&(!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v)||ty.includes('/')&&!ty.split('/').includes(v)||ty.startsWith('date')&&!/^\d{4}-\d\d-\d\d$/.test(v))fail('请核对'+l)
   }
   if(x.t===2){let sn=x.sn.toUpperCase();if(sns.has(sn))fail('设备序列号重复：'+x.sn);sns.add(sn)}
   if(x.t===5){if(invoices.has(x.name))fail('发票号码已登记');invoices.add(x.name)}
@@ -500,7 +598,7 @@ function valid(a,legacy=false){
  }
  projectCheck(a,map,fail,legacy);return a
 }
-function commit(a){valid(a);if(!Phone.save(JSON.stringify(a)))throw Error('保存失败，请检查手机空间');data=a}
+function commit(a){valid(a);if(!Phone.save(JSON.stringify(a)))throw Error(storageError());data=a}
 function save(e){
  e.preventDefault();
  try{
@@ -527,9 +625,9 @@ function del(){
  let id=page.id;
  if(get(id).t===11)return unbindVendor(id);
  if(data.some(x=>x.t!==2&&refs.some(k=>x[k]===id)))return msg('请先解除关联的'+[...new Set(data.filter(x=>x.t!==2&&refs.some(k=>x[k]===id)).map(x=>kinds[x.t]))].join('、'));
- ask('trash','删除'+kinds[get(id).t]+'？','「'+title(get(id))+'」及其附件关联将被移除。此操作无法撤销。','确认删除',()=>{commit(data.filter(a=>a.id!==id).map(a=>{if(a.t!==2)return a;let c={...a};for(let k of ['buy','sell'])if(c[k]===id)delete c[k];return c}));stack=stack.filter(p=>p.id!==id);if(!goBack(true))tab(0)})
+ ask('trash','删除'+kinds[get(id).t]+'？','「'+title(get(id))+'」及其附件关联将被移除。请确认要删除这条记录。','确认删除',()=>{commit(data.filter(a=>a.id!==id).map(a=>{if(a.t!==2)return a;let c={...a};for(let k of ['buy','sell'])if(c[k]===id)delete c[k];return c}));stack=stack.filter(p=>p.id!==id);if(!goBack(true))tab(0)})
 }
-function backup(){return head('数据与备份')+'<section class="card"><b>本机 · '+data.length+' 条业务记录</b><p>数据只保存在这部手机。卸载应用或清除存储会丢失记录，请先导出备份。</p><button class="primary wide" onclick="pick(2)">导出完整备份 · 单个 ZIP</button><small>包含所有记录、关联关系和原始附件。导出后自动核对文件，明文备份请妥善保管。</small><button class="soft wide" onclick="pick(3)">导入 ZIP 并恢复</button><small>只选择自己导出的 ZIP。核对记录数并确认后才会替换台账。</small></section><section class="card"><b>使用说明</b><p>先建单位，再建项目。项目可关联已有合同或新建合同。发票只关联合同，自动显示在合同关联的所有项目中。点击项目中的合同即可查看合同详情和约定分期。发票和实际收付款按合同登记，金额以人民币计算。</p><p>信用余额按信用额度减去销售未收款计算。提醒显示在首页，系统通知需在合同详情添加日历事件并保存提醒。</p><p>仅支持关键词搜索，不读取附件正文。附件移除后本地副本可能保留至清除应用数据，不随无关联记录备份。</p><small>松墨账簿 2.3.2 · 本机存储，云端提取可选。早期版本参考柒衡 ERP，详见开源说明。</small><button class="wide" onclick="go({license:true})">开源许可 · MIT 与第三方声明</button></section>'}
+function backup(){return head('数据与备份')+'<section class="card"><b>本机 · '+data.length+' 条业务记录</b><div id="backupState">'+backupHint()+'</div><p>数据只保存在这部手机。卸载应用或清除存储会丢失记录，请先导出备份。</p><button class="primary wide" onclick="pick(2)">导出完整备份 · 单个 ZIP</button><small>包含所有记录、关联关系和原始附件。导出后自动核对文件，明文备份请妥善保管。</small><button class="soft wide" onclick="pick(3)">导入 ZIP 并恢复</button><small>只选择自己导出的 ZIP。核对记录数并确认后才会替换台账。</small>'+historyButton()+'</section><section class="card"><b>使用说明</b><p>先建单位，再建项目。项目可关联已有合同或新建合同。发票只关联合同，自动显示在合同关联的所有项目中。点击项目中的合同即可查看合同详情和约定分期。发票和实际收付款按合同登记，金额以人民币计算。</p><p>信用余额按信用额度减去销售未收款计算。提醒显示在首页，系统通知需在合同详情添加日历事件并保存提醒。</p><p>仅支持关键词搜索，不读取附件正文。附件移除后本地副本可能保留至清除应用数据，不随无关联记录备份。</p><small>松墨账簿 2.4.0 · 本机存储，云端提取可选。早期版本参考柒衡 ERP，详见开源说明。</small><button class="wide" onclick="go({license:true})">开源许可 · MIT 与第三方声明</button></section>'}
 function pick(n){
  const start=()=>{busy(true);Phone.pick(n)};
  if(n===2)ask('backup','导出完整备份','所有记录和原始附件将打包为一个未加密的 ZIP 文件。请选择安全的保存位置。','选择位置',start);
@@ -538,11 +636,8 @@ function pick(n){
 function restoreReady(){
  busy(false);
  try{
-  const a=readLedger(JSON.parse(Phone.restored())),count=new Set([].concat(...a.map(x=>x.files.map(f=>f.id)))).size;
-  ask('restore','恢复这份备份？','备份内有 '+a.length+' 条记录和 '+count+' 个附件。恢复将替换本机现有的 '+data.length+' 条记录，请先确认已备份。','确认恢复',()=>{
-    if(!Phone.finishRestore(true))throw Error('写入失败，请检查存储空间或文件冲突');
-    data=a;for(let k in viewState)delete viewState[k];tab(0);msg('已恢复 '+a.length+' 条记录、'+count+' 个附件')
-  },()=>Phone.finishRestore(false))
+  const a=readLedger(JSON.parse(Phone.restored()));
+  confirmRecovery(a,'恢复这份备份？',()=>Phone.finishRestore(true),()=>Phone.finishRestore(false))
  }catch(e){Phone.finishRestore(false);msg('未恢复：'+e.message)}
 }
 function render(){
@@ -557,4 +652,4 @@ function render(){
   wireSwipe();results()
  }scrollTo(0,0)
 }
-if(Array.isArray(data)){data=readLedger(data);render()}else root.textContent='无法读取台账，请保留应用数据并检查存储空间。'
+loadLedger();

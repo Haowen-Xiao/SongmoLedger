@@ -134,6 +134,7 @@ function beginShare(t){
  smartWait('正在读取'+importLabels[t]+'…');Phone.acceptShare(true)
 }
 function offerImport(hasFile=true){
+ if(page.recovery){rejectIncoming();return msg("请先恢复账本")}
  const resume=!!$('smartText')&&!smart?.file;
  if(!$('mask').hidden||activePanel&&!resume&&!$('wechatOpen')){
   rejectIncoming();return msg('请关闭当前弹窗后再分享')

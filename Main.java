@@ -15,10 +15,14 @@ import java.util.zip.*;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 public class Main extends Activity {
- WebView w; AtomicFile db; volatile Archive.Pending pending;
+ WebView w; LedgerStore db; volatile String issue=""; volatile Archive.Pending pending;
  final static int LIMIT=16*1024*1024;
  public void onCreate(Bundle b){
-  super.onCreate(b);db=new AtomicFile(new File(getFilesDir(),"ledger.json"));
+  super.onCreate(b);db=new LedgerStore(getFilesDir());
+  // Complete an interrupted write made by older Android AtomicFile versions.
+  if(new File(getFilesDir(),"ledger.json.bak").exists()&&!db.history.exists()){
+   try(InputStream ignored=new AtomicFile(db.live).openRead()){}catch(IOException ignored){}
+  }
   w=new WebView(this);
   // Avoid stale WebView tiles on the Android emulator's virtual GPU.
   if(android.os.Build.HARDWARE.startsWith("ranchu")||android.os.Build.MODEL.startsWith("sdk_gphone")||android.os.Build.PRODUCT.startsWith("sdk_"))w.setLayerType(android.view.View.LAYER_TYPE_SOFTWARE,null);
@@ -34,13 +38,14 @@ public class Main extends Activity {
  void toast(String m){js("msg("+JSONObject.quote(m)+")");}
  void js(String code){runOnUiThread(()->{if(!isDestroyed())w.evaluateJavascript(code,null);});}
  void launch(Intent i,int n){runOnUiThread(()->{try{startActivityForResult(i,n);}catch(Exception e){if(n==4||n==7)js("smartError('系统服务不可用，请使用输入法语音或粘贴文字')");else{js("busy(false)");toast("没有找到可使用的应用");}}});}
- synchronized String read()throws IOException{
-  try{return new String(db.readFully(),StandardCharsets.UTF_8);}catch(FileNotFoundException e){if(db.getBaseFile().exists())throw e;return "[]";}
+ void problem(Exception e){
+  issue=e instanceof LedgerStore.Fault?e.getMessage():"操作未完成，请检查存储空间和文件完整性";
  }
- synchronized void write(String data)throws Exception{
-  byte[] bytes=data.getBytes(StandardCharsets.UTF_8);if(bytes.length>LIMIT)throw new IOException();
-  new JSONArray(data);FileOutputStream o=db.startWrite();
-  try{o.write(bytes);db.finishWrite(o);}catch(Exception e){db.failWrite(o);throw e;}
+ void storeAttachment(Uri uri,String id)throws Exception{
+  try(InputStream i=getContentResolver().openInputStream(uri);FileOutputStream o=openFileOutput(id,0)){
+   String sha=Archive.digest(i,o,Archive.MAXFILE);o.getFD().sync();
+   Archive.verifyFile(getFilesDir(),id,sha);
+  }catch(Exception e){deleteFile(id);throw e;}
  }
  final Set<String> staged=Collections.synchronizedSet(new HashSet<>());
  boolean ready;
@@ -79,7 +84,7 @@ public class Main extends Activity {
     if(c!=null&&c.moveToFirst()&&c.getString(0)!=null)name=c.getString(0);
    }catch(Exception ignored){}
    name=name.substring(0,Math.min(180,name.length())).replaceAll("[\\p{Cntrl}/\\\\]","_");
-   try(InputStream in=cr.openInputStream(u);OutputStream o=openFileOutput(id,0)){copy(in,o,100L*1024*1024);}catch(Exception e){deleteFile(id);throw e;}
+   storeAttachment(u,id);
    staged.add(id);
    JSONObject f=new JSONObject().put("name",name).put("type",type).put("id",id);
    if(attach){js("attachmentReady("+f+")");return;}
@@ -113,7 +118,7 @@ public class Main extends Activity {
  }
  class Bridge {
   @JavascriptInterface public void discard(String id){
-   if(staged.remove(id))try{if(!read().contains(id))deleteFile(id);}catch(IOException ignored){}
+   if(staged.remove(id))try{if(!db.read().contains(id))deleteFile(id);}catch(Exception ignored){}
   }
   @JavascriptInterface public void attachShare(){runOnUiThread(()->{
    Intent i=incoming;incoming=null;if(i!=null)new Thread(()->importItem(i,true)).start();
@@ -137,8 +142,15 @@ public class Main extends Activity {
    new Thread(()->infer(url,key,model,schema,text)).start();
   }
 
-  @JavascriptInterface public String load(){try{return read();}catch(Exception e){return "null";}}
-  @JavascriptInterface public boolean save(String data){try{write(data);return true;}catch(Exception e){return false;}}
+  @JavascriptInterface public String load(){try{return db.load();}catch(Exception e){problem(e);return "null";}}
+  @JavascriptInterface public boolean save(String data){try{db.save(data,false);return true;}catch(Exception e){problem(e);return false;}}
+  @JavascriptInterface public String errorMessage(){return issue;}
+  @JavascriptInterface public String versions(){try{return db.historyList();}catch(Exception e){return "null";}}
+  @JavascriptInterface public String backupStatus(){try{return db.status();}catch(Exception e){return "{}";}}
+  @JavascriptInterface public String inspect(String id){try{return db.inspect(id);}catch(Exception e){problem(e);return "null";}}
+  @JavascriptInterface public boolean rollback(String id){
+   try{String s=db.inspect(id);db.save(s,true);return true;}catch(Exception e){problem(e);return false;}
+  }
   @JavascriptInterface public void pick(int n){
    if(n<1||n>6)return;
    if(n==5||n==6){
@@ -154,7 +166,7 @@ public class Main extends Activity {
     return;
    }
    Intent i=new Intent(n==2?Intent.ACTION_CREATE_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(n==2?"application/zip":"*/*");
-   if(n==2)i.putExtra(Intent.EXTRA_TITLE,"SongmoLedger-"+new SimpleDateFormat("yyyyMMdd-HHmm",Locale.US).format(new Date())+".zip");
+   if(n==2)i.putExtra(Intent.EXTRA_TITLE,"SongmoLedger-"+new SimpleDateFormat("yyyyMMdd-HHmmss",Locale.US).format(new Date())+".zip");
    launch(i,n);
   }
   @JavascriptInterface public void view(String id,String name,String type){
@@ -170,7 +182,7 @@ public class Main extends Activity {
   @JavascriptInterface public String restored(){return pending==null?null:pending.data;}
   @JavascriptInterface public boolean finishRestore(boolean ok){
    Archive.Pending p=pending;pending=null;if(p==null)return false;
-   try{if(ok){p.install(getFilesDir());write(p.data);}return true;}catch(Exception e){return false;}finally{p.close();}}
+   try{if(ok){synchronized(LedgerStore.LOCK){db.guard();p.install(getFilesDir());db.save(p.data,true);}}return true;}catch(Exception e){problem(e);return false;}finally{p.close();}}
   @JavascriptInterface public String license(){try(InputStream i=getAssets().open("LICENSE.txt")){ByteArrayOutputStream o=new ByteArrayOutputStream();copy(i,o,LIMIT);return o.toString("UTF-8");}catch(Exception e){return "";}}
  }
  static long copy(InputStream i,OutputStream o,long limit)throws IOException{
@@ -178,9 +190,25 @@ public class Main extends Activity {
   while((n=i.read(b))!=-1){total+=n;if(total>limit)throw new IOException("size");o.write(b,0,n);}return total;
  }
  void exportZip(Uri uri)throws Exception{
-  String data=read();Archive.export(data,getFilesDir(),getContentResolver().openOutputStream(uri,"wt"));
-  try(InputStream in=getContentResolver().openInputStream(uri);Archive.Pending p=Archive.check(in,getCacheDir(),false)){
-   if(!data.equals(p.data))throw new IOException();
+  String data=db.read();
+  String sent;
+  File temp=File.createTempFile("export-",".zip",getCacheDir());
+  try{
+   Archive.export(data,getFilesDir(),new FileOutputStream(temp));
+   try(InputStream in=new FileInputStream(temp);Archive.Pending check=Archive.check(in,getCacheDir(),false)){
+    if(!data.equals(check.data))throw new IOException();
+   }
+   // Never truncate a previous backup if a provider returns an existing document.
+   try(android.os.ParcelFileDescriptor fd=getContentResolver().openFileDescriptor(uri,"r")){
+    if(fd==null||fd.getStatSize()!=0)throw new LedgerStore.Fault("请新建备份文件，避免覆盖已有备份");
+   }
+   try(InputStream in=new FileInputStream(temp);OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+    sent=Archive.digest(in,out,temp.length());
+   }
+  }finally{temp.delete();}
+  try(InputStream in=getContentResolver().openInputStream(uri)){
+   if(!sent.equals(Archive.digest(in,null,Long.MAX_VALUE)))throw new IOException("readback");
+   db.exported(data);js("refreshBackupStatus()");
   }
  }
  void restore(Uri uri)throws Exception{
@@ -210,11 +238,11 @@ public class Main extends Activity {
     if(n==1){
      ContentResolver cr=getContentResolver();String name="附件", type=cr.getType(u),id=UUID.randomUUID().toString();
      try(Cursor c=cr.query(u,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst()&&c.getString(0)!=null)name=c.getString(0);}
-     try(InputStream i=cr.openInputStream(u);OutputStream o=openFileOutput(id,0)){copy(i,o,100L*1024*1024);}catch(Exception e){deleteFile(id);throw e;}
+     storeAttachment(u,id);
      JSONObject f=new JSONObject().put("name",name).put("id",id).put("type",type==null?"application/octet-stream":type);
      js("addFile("+f.toString()+")");
     }
-   }catch(Exception e){toast(n==3?"恢复失败，请选择本应用生成的完整备份":"操作或校验失败，请检查文件和剩余空间");}finally{js("busy(false)");}
+   }catch(Exception e){toast(e instanceof LedgerStore.Fault?e.getMessage():n==3?"恢复失败，请选择本应用生成的完整备份":"操作或校验失败，请检查文件和剩余空间");}finally{js("busy(false)");}
   }).start();
  }
 }

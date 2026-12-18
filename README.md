@@ -22,6 +22,7 @@
 ## 数据与隐私
 
 - 总览可导出单个**未加密 ZIP**，包含已保存记录和关联的原始附件。妥善保管备份。恢复会替换现有数据，卸载或清除存储会删除本机数据。单个附件上限 100 MB。
+- 每次保存会校验并保留当前副本和最多 12 个历史版本。误删时进入「数据与备份 → 查看本机历史版本」。主账本校验失败后暂停写入，可选择历史版本或导入 ZIP。历史版本共用附件，账本记录上限为 16 MiB。请定期将已核验的 ZIP 另存到手机之外的安全位置，保留多份。应用不会自动上传。
 - 为保持覆盖升级与备份兼容性，保留历史包名 cn.weiye.ledger 和压缩包内部数据文件名。只有相同签名才能覆盖安装。换签名前请先备份并验证恢复。
 - 图片和 PDF 前三页由本机 OCR 识别。也可提取 DOCX 正文与 UTF-8 TXT 文件。字段匹配可能出错，保存前需人工核对。
 - 系统听写服务可能联网。云端 AI 需自行填写兼容 Chat Completions 的 HTTPS 接口、模型名称和密钥。确认后才发送选定文字与字段说明。密钥仅保留在当前进程内，请勿提交到仓库。
@@ -40,7 +41,7 @@ export BT="$ANDROID_HOME/build-tools/35.0.0"
 bash build.sh
 ```
 
-产物位于 build/SongmoLedger-2.3.2.apk。签名密钥、真实业务记录、附件和 API 密钥均不包含在仓库中。
+产物位于 build/SongmoLedger-2.4.0.apk。签名密钥、真实业务记录、附件和 API 密钥均不包含在仓库中。
 
 ## 测试
 
@@ -57,8 +58,10 @@ node playground/test.cjs
 
 ```bash
 mkdir -p build/archive-test
-javac -cp "$JSON_JAR" -d build/archive-test Archive.java ArchiveTest.java
+javac -cp "$JSON_JAR" -d build/archive-test Archive.java LedgerStore.java ArchiveTest.java LedgerStoreTest.java
 java -cp "build/archive-test:$JSON_JAR" cn.weiye.ledger.ArchiveTest
+java -cp "build/archive-test:$JSON_JAR" cn.weiye.ledger.LedgerStoreTest
+node stress-test.cjs
 ```
 
 ## 来源与授权

@@ -76,3 +76,10 @@ button.smartEntry{background:#def3ed;color:#006558;padding:10px 12px;font-size:1
 #clearQuery{background:transparent;padding:10px;color:#698289;flex:none;margin-right:-8px;min-height:42px}
 #clearQuery svg{display:block;width:19px;height:19px}
 #q:placeholder-shown+#clearQuery{display:none}
+.starter h2{margin:6px 0;font-size:18px}
+.starter p,.backupState small{font-size:13px;line-height:1.65;color:#486673}
+.backupState,.backupRemind{background:#e9f5ef;color:#096257;padding:12px 14px;margin:12px 0;border-radius:14px;font-size:14px}
+.backupRemind{display:flex;align-items:center;gap:9px;width:100%;margin-bottom:0}
+.backupRemind svg{height:18px;width:18px}
+.backupRemind svg:last-child{margin-left:auto}
+[data-version]{margin-top:10px}

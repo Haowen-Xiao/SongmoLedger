@@ -40,12 +40,13 @@ To run the demo locally with Node.js, run `npm ci` and `node playground/build.cj
 - Each save verifies a local mirror and retains up to 12 previous versions. Open 数据与备份 → 查看本机历史版本 to undo mistakes. If integrity checks fail, normal writes stop until recovery from history or ZIP. Versions share attachments. The JSON ledger is limited to 16 MiB. Keep multiple verified ZIPs securely off the phone. There is no automatic cloud backup.
 - The original package ID `cn.weiye.ledger` and archive entry names preserve compatibility. In-place upgrades require the same signing key. Verify a backup before switching signatures.
 - On-device OCR reads images and the first three pages of PDFs. The app also extracts DOCX body text and UTF-8 text files. Review suggestions before saving.
-- System dictation may use the network. Optional cloud extraction requires a Chat Completions-compatible HTTPS endpoint, model and API key. Only the reviewed text and field definitions are sent after confirmation. The extraction key stays in process memory. Keep credentials out of the repository.
+- In a new form, choose 语音或文字填写 → 语音输入. Grant microphone access, wait for 正在听写 and tap 完成听写 to transcribe. Mandarin dictation runs offline with Vosk. Audio stays in memory for up to 60 seconds of recording and the subsequent transcription. Leaving the foreground cancels dictation. Allow 100 MB of free space for first use. Review names and numbers before applying.
+-  Optional cloud extraction requires a Chat Completions-compatible HTTPS endpoint, model and API key. Only the reviewed text and field definitions are sent after confirmation. The extraction key stays in process memory. Keep credentials out of the repository.
 - You can add reminders to the system calendar. Backups exclude calendar events, unsaved changes and unlinked files.
 
 ## Build the Android app
 
-Use JDK 17, Android SDK Platform 35, Build Tools 35.0.0, Node.js 24, Python 3.9+ and zip. The first build downloads dependencies. The preparation script verifies SHA-256 hashes for the OCR runtime and models.
+Use JDK 17, Android SDK Platform 35, Build Tools 35.0.0, Node.js 24, Python 3.9+ and zip. The first build downloads dependencies. The preparation script verifies SHA-256 hashes for the OCR and voice dependencies. The build runs `prepare-voice.py` automatically.
 
 ```bash
 npm ci
@@ -56,7 +57,7 @@ export BT="$ANDROID_HOME/build-tools/35.0.0"
 bash build.sh
 ```
 
-The build produces `build/SongmoLedger-2.5.1.apk`. The repository excludes signing credentials, real ledger data, attachments and API keys.
+The build produces `build/SongmoLedger-2.5.2.apk`. The repository excludes signing credentials, real ledger data, attachments and API keys.
 
 ## Tests
 

@@ -83,3 +83,7 @@ button.smartEntry{background:#def3ed;color:#006558;padding:10px 12px;font-size:1
 .backupRemind svg{height:18px;width:18px}
 .backupRemind svg:last-child{margin-left:auto}
 [data-version]{margin-top:10px}
+.intake .twos button.recording{background:#a43830;color:white}
+.intake #voiceNote.warn{color:#a43830}
+.intake #micSettings{color:#076d60;background:#ebf7f3;width:100%}
+.intake #voice:disabled{opacity:.6}

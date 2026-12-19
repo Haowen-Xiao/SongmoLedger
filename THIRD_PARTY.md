@@ -13,6 +13,9 @@
 - [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) 中文 PP-OCRv4 检测和识别模型，Apache-2.0，见 notices/Paddle.txt。
 - [RapidOCR](https://github.com/RapidAI/RapidOCR) 的 [rapidocr-onnxruntime 1.4.4](https://pypi.org/project/rapidocr-onnxruntime/1.4.4/) 提供 ONNX 格式模型，Apache-2.0，见 notices/Rapid.txt。构建脚本从识别模型元数据导出字典，并添加空格项。
 
+- [Vosk Android 0.3.75](https://github.com/alphacep/vosk-api) 和 [vosk-model-small-cn-0.22](https://alphacephei.com/vosk/models)，Alpha Cephei，Apache-2.0，用于离线普通话听写。
+- [Java Native Access 5.18.1](https://github.com/java-native-access/jna/tree/5.18.1)，采用 Apache-2.0，见 notices/JNA.txt。Apache-2.0 全文见 notices/Paddle.txt。
+
 ## 开发依赖
 
 [esbuild](https://github.com/evanw/esbuild) 用于编译，[jsdom](https://github.com/jsdom/jsdom) 用于测试。依赖版本与完整性哈希见 package-lock.json。

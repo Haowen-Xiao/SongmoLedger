@@ -15,12 +15,19 @@ import java.util.zip.*;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 public class Main extends Activity {
+ final VoiceInput voice=new VoiceInput(this);
+ protected void onResume(){super.onResume();voice.resume();}
+ protected void onPause(){voice.pause();super.onPause();}
+ public void onRequestPermissionsResult(int request,String[] names,int[] grants){
+  super.onRequestPermissionsResult(request,names,grants);
+  if(request==VoiceInput.REQUEST)voice.permission(grants);
+ }
  ScreenGate gate;AgentConfig agent;
  volatile boolean trial;volatile Uri encryptedInput;
  private char[] exportPassword;
  synchronized char[] takePassword(){char[] a=exportPassword;exportPassword=null;return a;}
  void erase(char[] a){if(a!=null)Arrays.fill(a,(char)0);}
- protected void onStop(){if(gate!=null)gate.stop();super.onStop();}
+ protected void onStop(){voice.background();if(gate!=null)gate.stop();super.onStop();}
  protected void onDestroy(){
   erase(takePassword());if(gate!=null)gate.destroy();
   if(pending!=null)pending.close();super.onDestroy();
@@ -63,7 +70,7 @@ public class Main extends Activity {
  public void onBackPressed(){if(gate.locked()){moveTaskToBack(true);return;}w.evaluateJavascript("goBack()",r->{if(!"true".equals(r))moveTaskToBack(true);});}
  void toast(String m){js("msg("+JSONObject.quote(m)+")");}
  void js(String code){runOnUiThread(()->{if(!isDestroyed())w.evaluateJavascript(code,null);});}
- void launch(Intent i,int n){runOnUiThread(()->{try{startActivityForResult(i,n);}catch(Exception e){if(n==12)erase(takePassword());if(n==4||n==7)js("smartError('系统服务不可用，请使用输入法语音或粘贴文字')");else{js("busy(false)");toast("没有找到可使用的应用");}}});}
+ void launch(Intent i,int n){runOnUiThread(()->{try{startActivityForResult(i,n);}catch(Exception e){if(n==12)erase(takePassword());if(n==4)js("smartError('文件选择服务不可用')");else{js("busy(false)");toast("没有找到可使用的应用");}}});}
  void problem(Exception e){
   issue=e instanceof LedgerStore.Fault?e.getMessage():"操作未完成，请检查存储空间和文件完整性";
  }
@@ -204,9 +211,11 @@ public class Main extends Activity {
     startActivity(i);
    }catch(Exception e){js("wechatMissing()");}
   });}
-  @JavascriptInterface public void listen(){
-   launch(new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-    .putExtra("android.speech.extra.LANGUAGE_MODEL","free_form").putExtra("android.speech.extra.LANGUAGE","zh-CN").putExtra("android.speech.extra.PREFER_OFFLINE",true),7);
+  @JavascriptInterface public void listen(int id){runOnUiThread(()->voice.start(id));}
+  @JavascriptInterface public void finishVoice(int id){runOnUiThread(()->voice.finish(id));}
+  @JavascriptInterface public void cancelVoice(int id){runOnUiThread(()->voice.cancel(id,""));}
+  @JavascriptInterface public void micSettings(){
+   launch(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())),9);
   }
   @JavascriptInterface public void acceptShare(boolean yes){runOnUiThread(()->{
    Intent i=incoming;incoming=null;if(yes&&i!=null)new Thread(()->importItem(i)).start();
@@ -327,13 +336,6 @@ public class Main extends Activity {
  }
  protected void onActivityResult(int n,int result,Intent intent){
   super.onActivityResult(n,result,intent);if(n==41){gate.finish(result==RESULT_OK);return;}if(n==9)return;
-  if(n==7){
-   if(result==RESULT_OK&&intent!=null){
-    ArrayList<String> words=intent.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
-    if(words!=null&&!words.isEmpty())js("smartDictate("+JSONObject.quote(clip(words.get(0)))+")");
-   }
-   return;
-  }
   if(n==4){
    if(result==RESULT_OK&&intent!=null)new Thread(()->importItem(new Intent(Intent.ACTION_VIEW,intent.getData()))).start();
    else js("smartError('已取消选择')");

@@ -45,3 +45,24 @@ w.goBack();w.goBack();w.goBack(true);
 w.go({search:true});$('q').value='PN-1';$('q').oninput();w.detail('purchase1');w.goBack();$('clearQuery').click();
 assert.equal($('q').value,'');assert.equal(writes,0);
 console.log('PASS no false fill, restore smart text, clear search on first tap')
+
+let session,finished,cancelled,settings=0;
+Object.assign(w.Phone,{listen:id=>session=id,finishVoice:id=>finished=id,cancelVoice:id=>cancelled=id,micSettings:()=>settings++});
+w.tab(1);w.edit(1);w.startSmart();
+$('smartText').value='已有描述';$('smartText').oninput();
+$('voice').click();w.voiceUpdate(session,'denied','请允许麦克风');
+assert.equal($('smartText').value,'已有描述');assert.equal($('micSettings').hidden,false);
+$('micSettings').click();assert.equal(settings,1);
+$('voice').click();w.voiceUpdate(session,'recording','正在听写');
+assert.ok($('smartText').readOnly&&$('parseLocal').disabled&&$('aiOpen').disabled);
+$('readDoc').click();assert.equal(cancelled,session);
+$('voice').click();w.voiceUpdate(cancelled,'done','过期结果');assert.equal($('smartText').value,'已有描述');
+w.voiceUpdate(session,'recording','正在听写');$('voice').click();assert.equal(finished,session);
+w.voiceUpdate(session,'done','销售合同金额五万元');
+assert.equal($('smartText').value,'已有描述 销售合同金额五万元');
+assert.equal(w.localFields(1,$('smartText').value).amount,'50000.00');
+assert.equal($('smartText').readOnly,false);assert.ok(!$('parseLocal').disabled);
+$('voice').click();w.goBack();assert.equal(cancelled,session);w.startSmart();
+w.voiceUpdate(session,'done','已取消结果');assert.doesNotMatch($('smartText').value,/已取消结果/);
+assert.equal(writes,0);console.log('PASS offline dictation denial, cancellation, stale results, append, amount and zero saves');
+w.close()

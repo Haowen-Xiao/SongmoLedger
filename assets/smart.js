@@ -134,6 +134,7 @@ function beginShare(t){
  smartWait('正在读取'+importLabels[t]+'…');Phone.acceptShare(true)
 }
 function offerImport(hasFile=true){
+ if(smart?.voice){rejectIncoming();return msg('请先结束听写')}
  if(page.recovery){rejectIncoming();return msg("请先恢复账本")}
  const resume=!!$('smartText')&&!smart?.file;
  if(!$('mask').hidden||activePanel&&!resume&&!$('wechatOpen')){
@@ -182,6 +183,34 @@ function smartWait(label){
 }
 function smartStop(){busy(false);$('mask').firstElementChild.textContent='正在处理文件…'}
 function smartError(s){smartStop();if(smart)smartPanel(s==='已取消选择'?'':s)}
+let voiceSequence=0;
+function voiceUpdate(id,phase,text){
+ if(!smart||smart.voice!==id||!$('smartText'))return;
+ const pending=['starting','recording','decoding'].includes(phase);
+ $('voiceNote').textContent=text;
+ $('voiceNote').className=phase==='error'||phase==='denied'?'warn':'';
+ $('micSettings').hidden=phase!=='denied';
+ $('voice').disabled=phase==='starting'||phase==='decoding';
+ $('voice').textContent=phase==='recording'?'完成听写':phase==='decoding'?'识别中…':'语音输入';
+ $('voice').classList.toggle('recording',phase==='recording');
+ $('readDoc').disabled=!pending&&!!smart.file;
+ $('readDoc').textContent=pending?'取消听写':'导入识别';
+ $('smartText').readOnly=pending;
+ $('aiOpen').disabled=pending;
+ if(pending){$('parseLocal').disabled=true;return}
+ smart.voice=0;
+ if(phase==='done'){
+  const length=$('smartText').value.length;
+  smartDictate(text);
+  $('voiceNote').textContent=length+text.length+(length?1:0)>24000?'已达到字数上限，请核对结尾是否完整':'已填入听写文字，请核对金额、日期和名称。';
+  $('smartText').scrollTop=$('smartText').scrollHeight
+ }else $('smartText').oninput()
+}
+function cancelVoice(){
+ if(!smart?.voice)return;
+ const id=smart.voice;
+ Phone.cancelVoice(id);voiceUpdate(id,'cancelled','已取消听写')
+}
 function smartDictate(s){if($('smartText')){$('smartText').value=($('smartText').value+' '+s).trim().slice(0,24000);$('smartText').oninput()}}
 function smartResult(file,text){
  smartStop();if(!smart)return;
@@ -195,16 +224,25 @@ function smartPanel(warning=''){
  '<textarea id="smartText" maxlength="24000" rows="5" placeholder="试着说：'+importExamples[s.t]+'">'+esc(s.text)+'</textarea>'+
  '<div class="twos"><button id="voice">语音输入</button><button id="readDoc" '+(s.file?'disabled':'')+'>导入识别</button></div>'+
  (s.file?'<div class="fileHint">'+esc(s.file.name)+' · 原件将随表单保存</div>':'')+
- '<small>图片、PDF 前 3 页、DOCX 正文、TXT。语音由系统服务处理，可能联网。</small>'+
+ '<small id="voiceNote" role="status">'+(Phone.finishVoice?'普通话离线听写，最长 60 秒。说完点「完成听写」，录音不保存、不上传。':'语音输入请使用安卓应用。')+'</small><button id="micSettings" hidden>打开应用权限设置</button>'+
+ '<small>支持图片、PDF 前 3 页、DOCX 正文和 TXT。</small>'+
  (warning?'<p class="warn">'+esc(warning)+'</p>':'')+
  '<button id="aiOpen">云端 AI 提取 ›</button><small>仅手动确认后发送上方文字，默认在手机处理。</small></div>'+
  '<div class="sheetFoot"><button class="smartMain" id="parseLocal">本机提取并核对</button></div>');
- activePanel.cancel=()=>{page.smartText=$('smartText')?.value??s.text;if(s.file)Phone.discard(s.file.id);smart=null};
+ activePanel.cancel=()=>{cancelVoice();page.smartText=$('smartText')?.value??s.text;if(s.file)Phone.discard(s.file.id);smart=null};
  const sync=()=>{s.text=$('smartText').value.trim()};
  const refresh=()=>{$('parseLocal').disabled=!s.file&&!$('smartText').value.trim();s.text=$('smartText').value};
  $('smartText').oninput=refresh;refresh();
- $('voice').onclick=()=>{sync();Phone.listen()};
- $('readDoc').onclick=()=>{sync();sourceMenu(true)};
+ $('voice').disabled=!Phone.finishVoice;
+ $('micSettings').onclick=()=>Phone.micSettings();
+ $('voice').onclick=()=>{
+  if(s.voice){Phone.finishVoice(s.voice);voiceUpdate(s.voice,'decoding','正在结束录音…');return}
+  if($('smartText').value.length>=24000)return msg('已达到字数上限，请先删减文字');
+  $('smartText').blur();s.voice=++voiceSequence;
+  voiceUpdate(s.voice,'starting','正在准备麦克风，请等待听写开始…');
+  Phone.listen(s.voice)
+ };
+ $('readDoc').onclick=()=>{if(s.voice)return cancelVoice();sync();sourceMenu(true)};
  $('parseLocal').onclick=()=>{sync();smartReview(localFields(s.t,s.text))};
  $('aiOpen').onclick=()=>{sync();cloudPanel()}
 }

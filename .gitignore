@@ -9,3 +9,5 @@ ocr/
 *.apk
 *.zip
 *.class
+
+voice/

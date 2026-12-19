@@ -543,6 +543,32 @@ function details(x){
  if(x.t===11)return html+(vendorHasContracts(x)?'<small>请先解绑该供应商在本项目的全部采购合同</small>':removeButton('解绑供应商'));
  return html+'<button class="danger wide" onclick="del()">删除'+kinds[x.t]+'</button>'
 }
+// These labels describe a file attached to the current record. They never create another record.
+function attachmentKind(t,contract){
+ const side=get(contract)?.side;
+ return ({
+  1:['合同原件','合同','可添加签章页、合同扫描件或补充协议'],
+  2:['设备资料','设备资料','可添加设备照片或保修单'],
+  3:[side==='采购'?'付款凭证':side==='销售'?'回款凭证':'收付款凭证',null,'可添加银行回单或转账截图'],
+  4:['单位资料','单位资料','可添加营业执照、资质证明或开户资料'],
+  5:['发票原件','发票','可添加电子发票或纸质发票照片'],
+  6:['其他附件','其他附件','可添加验收单、交付清单等项目资料'],
+  7:['合同关联资料','合同关联资料','可添加本项目的采购明细或金额分摊说明'],
+  8:['分配凭证','分配凭证','可添加收付款分配明细'],
+  9:['分期约定','分期凭证','可添加结款计划或书面约定'],
+  10:['杂费凭证','杂费凭证','可添加报销单、收据或费用发票'],
+  11:['供应商资料','供应商资料','可添加报价单或供货清单']
+ })[t]||['其他附件','其他附件','可添加相关资料']
+}
+function fileAction(t=page.form){
+ const [title,action]=attachmentKind(t,$('f_contract')?.value);
+ return action||title
+}
+function updateFileAction(){
+ const [name,action]=attachmentKind(page.form,$('f_contract')?.value);
+ $('fileHeading').textContent=name;
+ $('addOriginal').textContent='＋ 添加'+(action||name)
+}
 function form(t){
  let html=head((draft.id?'编辑':'新增')+kinds[t])+(!draft.id&&typeof smartTypes!=='undefined'&&smartTypes.includes(t)?'<div class="smartActions"><button class="smartEntry" onclick="startSmart()">'+glyph('mic')+'语音或文字填写</button><button class="smartEntry" onclick="startSmart(true)">'+glyph('scan')+'导入识别</button></div>':'')+'<form id="editForm" onsubmit="save(event)">'+projectEditor(t);
  for(let [k,l,ty=''] of fields[t]){if(k==='device')continue;
@@ -562,7 +588,8 @@ function form(t){
   }else if(k==='note'||(k==='sn'&&!draft.id))html+='<textarea rows="3" '+att+' placeholder="'+(k==='sn'?'可一行一个序列号，批量添加同型号设备':'可搜索的补充信息')+'">'+esc(value)+'</textarea>';
   else html+='<input '+att+' maxlength="300" '+(isMoney(k)?'inputmode="decimal" placeholder="0.00"':'type="'+(ty.startsWith('date')?'date':ty==='tel'?'tel':'text')+'"')+' value="'+esc(isMoney(k)&&value!==''?(value/100).toFixed(2):value)+'">';
  }
- return html+'<h2>合同、发票或其他文件</h2><section id="files">'+fileRows(files,true)+'</section><button class="wide soft" type="button" onclick="sourceMenu(false)">＋ 添加附件</button><small>每个文件最多 100 MB，保存后可从详情打开。</small><footer><button type="button" onclick="goBack()">取消</button><button class="primary">保存记录</button></footer></form>'
+ const [fileTitle,action,hint]=attachmentKind(t,draft.contract);
+ return html+'<h2 id="fileHeading">'+fileTitle+'</h2><section id="files">'+fileRows(files,true)+'</section><button id="addOriginal" class="wide soft" type="button" onclick="sourceMenu(false)">＋ 添加'+(action||fileTitle)+'</button><small>'+hint+'，每个文件最多 100 MB。</small><footer><button type="button" onclick="goBack()">取消</button><button class="primary">保存记录</button></footer></form>'
 }
 function addFile(f){if(page.form){files.push(f);$('files').innerHTML=fileRows(files,true)}}
 function removeFile(i){files.splice(i,1);$('files').innerHTML=fileRows(files,true)}
@@ -628,7 +655,7 @@ function del(){
  if(data.some(x=>x.t!==2&&refs.some(k=>x[k]===id)))return msg('请先解除关联的'+[...new Set(data.filter(x=>x.t!==2&&refs.some(k=>x[k]===id)).map(x=>kinds[x.t]))].join('、'));
  ask('trash','删除'+kinds[get(id).t]+'？','「'+title(get(id))+'」及其附件关联将被移除。请确认要删除这条记录。','确认删除',()=>{commit(data.filter(a=>a.id!==id).map(a=>{if(a.t!==2)return a;let c={...a};for(let k of ['buy','sell'])if(c[k]===id)delete c[k];return c}));stack=stack.filter(p=>p.id!==id);if(!goBack(true))tab(0)})
 }
-function backup(){return head('数据与备份')+'<section class="card"><b>本机 · '+data.length+' 条业务记录</b><div id="backupState">'+backupHint()+'</div><p>数据只保存在这部手机。卸载应用或清除存储会丢失记录，请先导出备份。</p>'+protectedBackup()+'<button class="soft wide" onclick="pick(2)">导出完整备份 · 单个 ZIP</button><small>包含所有记录、关联关系和原始附件。导出后自动核对文件，明文备份请妥善保管。</small><button class="soft wide" onclick="pick(3)">正式恢复 · ZIP 或加密备份</button><small>只选择自己导出的备份。核对记录数并确认后才会替换台账。</small>'+historyButton()+'</section><section class="card"><b>使用说明</b><p>先建单位，再建项目。项目可关联已有合同或新建合同。发票只关联合同，自动显示在合同关联的所有项目中。点击项目中的合同即可查看合同详情和约定分期。发票和实际收付款按合同登记，金额以人民币计算。</p><p>信用余额按信用额度减去销售未收款计算。提醒显示在首页，系统通知需在合同详情添加日历事件并保存提醒。</p><p>搜索按关键词匹配，助手按账本记录查询。附件移除后本地副本可能保留至清除应用数据，不随无关联记录备份。</p><small>松墨账簿 2.5.0 · 本机存储，云端提取可选。早期版本参考柒衡 ERP，详见开源说明。</small><button class="wide" onclick="go({license:true})">开源许可 · MIT 与第三方声明</button></section>'}
+function backup(){return head('数据与备份')+'<section class="card"><b>本机 · '+data.length+' 条业务记录</b><div id="backupState">'+backupHint()+'</div><p>数据只保存在这部手机。卸载应用或清除存储会丢失记录，请先导出备份。</p>'+protectedBackup()+'<button class="soft wide" onclick="pick(2)">导出完整备份 · 单个 ZIP</button><small>包含所有记录、关联关系和原始附件。导出后自动核对文件，明文备份请妥善保管。</small><button class="soft wide" onclick="pick(3)">正式恢复 · ZIP 或加密备份</button><small>只选择自己导出的备份。核对记录数并确认后才会替换台账。</small>'+historyButton()+'</section><section class="card"><b>使用说明</b><p>先建单位，再建项目。项目可关联已有合同或新建合同。发票只关联合同，自动显示在合同关联的所有项目中。点击项目中的合同即可查看合同详情和约定分期。发票和实际收付款按合同登记，金额以人民币计算。</p><p>信用余额按信用额度减去销售未收款计算。提醒显示在首页，系统通知需在合同详情添加日历事件并保存提醒。</p><p>搜索按关键词匹配，助手按账本记录查询。附件移除后本地副本可能保留至清除应用数据，不随无关联记录备份。</p><small>松墨账簿 2.5.1 · 本机存储，云端提取可选。早期版本参考柒衡 ERP，详见开源说明。</small><button class="wide" onclick="go({license:true})">开源许可 · MIT 与第三方声明</button></section>'}
 function pick(n){
  const start=()=>{busy(true);Phone.pick(n)};
  if(n===2)ask('backup','导出完整备份','所有记录和原始附件将打包为一个未加密的 ZIP 文件。请选择安全的保存位置。','选择位置',start);

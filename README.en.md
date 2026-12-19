@@ -23,7 +23,7 @@ To run the demo locally with Node.js, run `npm ci` and `node playground/build.cj
 
 ## Read-only assistant
 
-- Open 松墨助手 from Overview. Try 帮我检查账本 for a local review. Enclose names in 「」 to specify a filter. Check the period and scope on the result card. Tap an entry to inspect its source.
+- Open 松墨助手 from Overview. Try 帮我检查账本 for a local review. Keyword and shortcut queries use fixed rules offline. Only 问 AI calls a language model via the configured API. Enclose names in 「」 to specify a filter. Check the period and scope on the result card. Tap an entry to inspect its source.
 - Project margins group by start date, net of allocated purchases and expenses. Contracts use signing dates, invoices use issue dates, and due items use settlement dates. Invoice gaps compare amounts paid with invoices received per purchase contract.
 - In 设置 → 松墨助手 · API enter a complete HTTPS Chat Completions endpoint, model ID and key. The assistant key is encrypted using Android Keystore, can be removed and is excluded from backups. Document extraction uses separate settings.
 - Cloud parsing requires confirmation per question. Only the question and fixed tool instructions are sent. The question may contain private information. The app validates a restricted query plan and computes results locally. Check the interpretation before relying on the answer. The playground supports local queries only.
@@ -56,7 +56,7 @@ export BT="$ANDROID_HOME/build-tools/35.0.0"
 bash build.sh
 ```
 
-The build produces `build/SongmoLedger-2.5.0.apk`. The repository excludes signing credentials, real ledger data, attachments and API keys.
+The build produces `build/SongmoLedger-2.5.1.apk`. The repository excludes signing credentials, real ledger data, attachments and API keys.
 
 ## Tests
 

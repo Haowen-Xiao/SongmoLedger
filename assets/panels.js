@@ -64,7 +64,7 @@ function enhanceForm(){
   const b=document.createElement('button'),name=form.querySelector('label[for="'+f.id+'"]').textContent.replace(' *','');
   b.type='button';b.className='chooser';b.id='open_'+f.id;b.setAttribute('aria-label',name);
   f.style.display='none';f.after(b);
-  const sync=()=>{const isDate=f.type==='date';b.innerHTML='<span>'+esc(isDate?(f.value||'选择日期'):(f.selectedOptions[0]?.textContent||'请选择'))+'</span>'+glyph(isDate?'date':'down');b.classList.toggle('blank',!f.value)};
+  const sync=()=>{if(f.id==='f_contract'&&page.form===3)updateFileAction();const isDate=f.type==='date';b.innerHTML='<span>'+esc(isDate?(f.value||'选择日期'):(f.selectedOptions[0]?.textContent||'请选择'))+'</span>'+glyph(isDate?'date':'down');b.classList.toggle('blank',!f.value)};
   b.onclick=()=>f.type==='date'?calendar(f,name):choose(f,name);
   form.querySelector('label[for="'+f.id+'"]').htmlFor=b.id;f.onchange=sync;sync()
  });

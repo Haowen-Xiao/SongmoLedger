@@ -6,7 +6,7 @@ function settingsPage(){
  (Phone.changeLock?entry(glyph('check'),'应用锁',lockLabel(),'lockPrompt()','lockState'):'')+
  '</section><h2>使用偏好</h2><section class="card prefs">'+
  entry(glyph('layout'),'页面排版',document.documentElement.classList.contains('compact')?'紧凑':'标准','layoutOptions()','layoutState')+
- entry(glyph('extra'),'松墨助手 · API',agentInfo().model?'已配置 · '+esc(agentInfo().model):'本机查询可直接使用','agentSettings()','apiState')+
+ entry(glyph('extra'),'松墨助手 · API',agentInfo().model?'已配置 · '+esc(agentInfo().model):'未配置 · 仍可用关键词查账','agentSettings()','apiState')+
  '</section><p class="hint">新建合同、收付款、发票、杂费时自动检查疑似重复记录。发票号码仍需唯一。</p>'
 }
 function lockLabel(){return Phone.lockedMode()?'已开启 · 切到后台后锁定':'未开启 · 使用系统身份验证'}

@@ -4,9 +4,27 @@ const w=new JSDOM(app,{runScripts:'dangerously',beforeParse(w){w.scrollTo=()=>{}
 const d=w.document,$=id=>d.getElementById(id),phone=w.Phone;
 const initial=phone.load(),rows=JSON.parse(initial);
 let writes=0,requests=[],closed=0;
+for(const [t,kind,pre] of [
+ [1,'合同'],[4,'单位资料'],[5,'发票'],[6,'其他附件'],[3,'收付款凭证'],
+ [7,'合同关联资料',{contract:'contract201',project:'project01'}],
+ [8,'分配凭证',{part:'contract101project01',source:'paycontract101project01'}],
+ [9,'分期凭证',{part:'contract101project01'}],[10,'杂费凭证',{project:'project01'}],
+ [11,'供应商资料',{project:'project01'}]
+]){
+ w.tab(0);w.edit(t,'',pre);
+ assert.equal($('addOriginal').textContent,'＋ 添加'+kind);
+ $('addOriginal').click();assert.equal($('panelTitle').textContent,'从哪里添加'+kind+'？');w.hidePanel();
+ if(t===3)for(const [id,label] of [['contract101','回款凭证'],['contract201','付款凭证']]){
+  $('f_contract').value=id;$('f_contract').onchange();assert.equal($('fileHeading').textContent,label);
+  assert.equal($('addOriginal').textContent,'＋ 添加'+label)
+ }
+}
+w.tab(0);w.go({agent:true});assert.equal($('askLocal').textContent,'关键词查账');assert.ok(!$('askAI'));
+phone.configure=()=>true;w.render();assert.equal($('askAI').textContent,'配置 AI 接口');w.tab(0);
 Object.assign(phone,{agentInfo:()=>JSON.stringify({url:'https://example.invalid/v1/chat/completions',model:'mock'}),
  plan:(...a)=>requests.push(a),save:()=>{writes++;return true},restored:()=>initial,finishRestore:ok=>{assert.equal(ok,false);closed++}});
 w.go({agent:true});
+assert.equal($('askAI').textContent,'问 AI');
 function query(text,expected){
  $('question').value=text;$('askLocal').click();assert.match($('answer').textContent,expected);
 }

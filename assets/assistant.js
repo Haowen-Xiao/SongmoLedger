@@ -5,13 +5,13 @@ const sampleQuestions=['帮我检查账本','查采购合同','谁还没回款�
 let agentSeq=0;
 function agentInfo(){try{return JSON.parse(Phone.agentInfo?.()||'{}')}catch(e){return {}}}
 function agentSettings(){
- if(!Phone.configure)return msg('请在安卓端配置 API，演示版只使用本机查询');
+ if(!Phone.configure)return msg('请在安卓端配置 API，演示版只支持关键词查账');
  const cfg=agentInfo();
  panel('助手 API','<div class="panelBody"><p>兼容 Chat Completions。云端只解析你确认发送的问题，计算与查账在本机完成。</p><label>完整 HTTPS 接口地址</label><input type="url" id="agentURL" placeholder="https://…/v1/chat/completions"><label>模型名称</label><input id="agentModel" placeholder="服务商提供的模型 ID"><label>API 密钥</label><input type="password" id="agentSecret" autocomplete="off" placeholder="'+(cfg.url?'已保存，更新时请重新输入':'输入密钥')+'"><small>密钥通过系统密钥库加密保存，仅用于此接口，不随备份导出。单据识别独立配置。</small><small role="alert" id="configError"></small><button class="primary wide" id="saveConfig">保存配置</button>'+(cfg.url?'<button class="wide soft" id="resetConfig">移除配置</button>':'')+'</div>');
  $('agentURL').value=cfg.url||'';$('agentModel').value=cfg.model||'';
  const saveConfig=(url,model,key)=>{
   if(!Phone.configure(url,model,key))return $('configError').textContent='请检查 HTTPS 完整路径、模型、密钥和系统密钥库';
-  hidePanel(false);if(page.agent)render();else if($('apiState'))$('apiState').textContent=model?'已配置 · '+model:'本机查询可直接使用';
+  hidePanel(false);if(page.agent)render();else if($('apiState'))$('apiState').textContent=model?'已配置 · '+model:'未配置 · 仍可用关键词查账';
   msg(url?'已保存，首次提问时可验证连接':'已移除')
  };
  $('saveConfig').onclick=()=>{
@@ -24,10 +24,10 @@ function agentPage(){
  if(page.plan){
   try{page.answer=queryLedger(page.plan,page.question)}catch(e){page.answer=''}
  }
- const cfg=agentInfo();
- return head('松墨助手','<button class="soft" onclick="agentSettings()">API 设置</button>')+
- '<section class="card queryBox"><div class="tag">只读 · 本机计算</div><textarea id="question" oninput="questionChanged(this.value)" maxlength="400" rows="3" placeholder="例如，「书院」还有多少待回款？">'+esc(page.question||'')+'</textarea><div class="line"><button class="primary" id="askLocal" onclick="runAgent(false)">本机查询</button><button class="soft" onclick="runAgent(true)">'+(cfg.url?'用 AI 理解问题':'配置云端 AI')+'</button></div><small>'+(cfg.url?esc(cfg.model)+' · 每次发送前确认':'无需 API 即可使用下方常用查询')+'</small></section>'+
- '<div id="answer" aria-live="polite">'+(page.answer||'')+'</div><h2>常用查询</h2><div class="questions">'+sampleQuestions.map((s,i)=>'<button onclick="sampleAsk('+i+')">'+s+'</button>').join('')+'</div><p class="hint">本机按单位、项目或合同全名匹配。可用「」圈出关键词，请核对结果上方的范围。试算示例「书院网络升级增加成本 2 万，毛利还剩多少？」查询不修改账本。</p>'
+ const cfg=agentInfo(),native=!!Phone.configure;
+ return head('松墨助手',cfg.url?'<button class="soft" onclick="agentSettings()">API 设置</button>':'')+
+ '<section class="card queryBox"><div class="tag">'+(cfg.url?'AI 模型 · '+esc(cfg.model):'只读查账')+'</div><textarea id="question" oninput="questionChanged(this.value)" maxlength="400" rows="3" placeholder="例如，「书院」还有多少待回款？">'+esc(page.question||'')+'</textarea><div class="line"><button class="'+(cfg.url?'soft':'primary')+'" id="askLocal" onclick="runAgent(false)">关键词查账</button>'+(native?'<button class="'+(cfg.url?'primary':'soft')+'" id="askAI" onclick="runAgent(true)">'+(cfg.url?'问 AI':'配置 AI 接口')+'</button>':'')+'</div><small>'+(cfg.url?'关键词查账不联网。问 AI 会在确认后发送问题，金额由手机计算。':native?'关键词查账按固定规则匹配，不联网。用自然语言问 AI 需先配置 API。':'演示版按关键词查账。安卓端配置 API 后可问 AI。')+'</small></section>'+
+ '<div id="answer" aria-live="polite">'+(page.answer||'')+'</div><h2>快捷查账 · 无需 API</h2><div class="questions">'+sampleQuestions.map((s,i)=>'<button onclick="sampleAsk('+i+')">'+s+'</button>').join('')+'</div><p class="hint">可输入单位、项目或合同全名。可用「」圈出关键词，请核对结果上方的范围。试算示例「书院网络升级增加成本 2 万，毛利还剩多少？」查询不修改账本。</p>'
 }
 function questionChanged(q){
  page.question=q;page.request=0;delete page.plan;page.answer='';$('answer').textContent=''
@@ -54,7 +54,7 @@ function runAgent(cloud){
 }
 function agentReply(id,raw){
  if(!page.agent||page.request!==id||!$('answer'))return;
- if(!raw){$('answer').textContent='连接失败，请检查 API 或改用本机查询。';return}
+ if(!raw){$('answer').textContent='连接失败，请检查 API 或改用关键词查账。';return}
  try{agentResult(JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi,'')))}
  catch(e){$('answer').textContent='没有得到有效的查询指令，请换个问法。'}
 }
@@ -77,7 +77,7 @@ function queryLedger(plan,q){
  const fail=m=>{throw Error(m||'暂不支持这个问题，请试试下方的常用查询。')};
  if(!Object.prototype.hasOwnProperty.call(toolLabels,tool)||typeof tool!=='string'||typeof keyword!=='string'||!q.includes(keyword)||typeof period!=='string'||typeof cost!=='string'||Object.keys(plan).some(k=>!['tool','keyword','period','cost'].includes(k)))fail();
  if(!/^(all|今年|去年|本月|上月|(?:19|20)\d{2})$/.test(period)||period!=='all'&&!q.includes(period))fail();
- if(!keyword&&localPlan(q).keyword)fail('没有确认查询对象，请使用本机查询或写出完整名称。');
+ if(!keyword&&localPlan(q).keyword)fail('没有确认查询对象，请使用关键词查账或写出完整名称。');
  if(tool==='review'){
   if(period!=='all'||keyword)fail('账本检查覆盖全部时间和单位，请使用单项查询筛选。');
   return ['late','missing','profit'].map(t=>'<details class="review"><summary>'+toolLabels[t]+' · 展开查看</summary>'+queryLedger({tool:t},q)+'</details>').join('')

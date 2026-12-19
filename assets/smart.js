@@ -96,7 +96,7 @@ function attachmentReady(f){
  if(target)edit(target.t,target.id);
  if(!page.form){Phone.discard(f.id);return}
  addFile(f);(page.importIds||(page.importIds=[])).push(f.id);
- $('files').scrollIntoView({block:'center'});msg('已加入附件，保存记录后生效')
+ $('files').scrollIntoView({block:'center'});msg('已添加'+fileAction()+'，保存记录后生效')
 }
 function rejectIncoming(){Phone.acceptShare(false)}
 function shareTarget(expense){
@@ -144,7 +144,7 @@ function offerImport(hasFile=true){
  const types=page.form?(smartTypes.includes(page.form)&&!draft.id?[page.form]:[]):[1,5,3,6,4,10];
  if(!hasFile&&!types.length){rejectIncoming();smart=null;return msg('文字请在新建表单中导入')}
  const blocked=t=>!page.form&&((t===1||t===6)&&!list(4).length?'需要先建单位':[3,5].includes(t)&&!list(1).length?'需要先建合同':t===10&&!list(6).length?'需要先建项目':'');
- const attach=page.form?'仅添加到当前'+kinds[page.form]+'附件':'作为已有记录的附件';
+ const attach=page.form?'仅添加'+fileAction():'作为已有记录的附件';
  panel('这份内容怎么导入？','<div class="panelBody shareChoices">'+
   (types.length?'<small>'+(page.form?'保留当前表单，先核对再填入':'选择要新建的类型，选好后再识别')+'</small><div class="shareGrid">'+types.map(t=>'<button data-new="'+t+'" '+(blocked(t)?'disabled':'')+'>'+glyph(({1:'agreement',5:'bill',3:'cash',6:'folder',4:'org',10:'extra'})[t])+'<span>'+(page.form?'填入当前':'新建')+importLabels[t]+(blocked(t)?'<small>'+blocked(t)+'</small>':'')+'</span></button>').join('')+'</div>':'')+
   (hasFile?'<button id="shareFile" class="sourceRow">'+glyph('clip')+'<span>'+esc(attach)+'<small>保留原文件，不识别文字</small></span>'+glyph('next')+'</button>':'')+'</div>','sheet',()=>{rejectIncoming();if(resume)smartPanel();else smart=null});
@@ -160,7 +160,7 @@ function startSmart(upload=false){
 function sourceMenu(scan,direct=false){
  if(activePanel)hidePanel(false);
  const back=()=>{if(scan&&!direct)smartPanel();else smart=null};
- panel(scan?'从哪里识别？':'从哪里添加附件？','<div class="panelBody">'+
+ panel(scan?'从哪里识别？':'从哪里添加'+fileAction()+'？','<div class="panelBody">'+
  [['gallery','M3 4H21V20H3Z M3 16L9 10L15 16L18 13L21 16 M16 8H17','手机图库','选择照片或截图'],
  ['storage','M3 6H10L12 8H21V20H3Z M3 11H21','文件系统',scan?'PDF、DOCX、TXT 或图片':'选择手机中的文件'],
  ['wx','M3 4H18V15H9L5 18V15H3Z M18 9H22V20H19V22L16 20H11V15','微信聊天','打开微信，选择文件后分享回台账']].map(([id,path,name,hint])=>'<button class="sourceRow" id="'+id+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="'+path+'"/></svg><span>'+name+'<small>'+hint+'</small></span>'+glyph('next')+'</button>').join('')+'</div>','sheet',back);
@@ -244,13 +244,13 @@ function smartReview(obj){
   return '<label class="smartRow"><input type="checkbox" data-fill="'+k+'" '+(replace?'':'checked')+'><span>'+l+(replace?' · 替换已有值':'')+'<b>'+esc(['org','contract'].includes(k)?title(get(v)):v)+'</b></span></label>'
  }).join('')+
  (!options.length?'<p>没有可靠的匹配项，可返回补充文字或手动填写。</p>':'')+
- (file?'<div class="fileHint">附件 · '+esc(file.name)+'</div>':'')+
+ (file?'<div class="fileHint">'+fileAction(t)+' · '+esc(file.name)+'</div>':'')+
  '</div><div class="sheetFoot line"><button id="smartReturn">返回</button><button id="smartApply" class="smartMain">填入表单</button></div>','sheet',()=>smartPanel());
  $('smartReturn').onclick=()=>{hidePanel(false);smartPanel()};
  const update=()=>{
   const n=document.querySelectorAll('[data-fill]:checked').length;
   $('smartApply').disabled=!file&&!n;
-  $('smartApply').textContent=n?'填入 '+n+' 项':file?'仅添加附件':'填入表单'
+  $('smartApply').textContent=n?'填入 '+n+' 项':file?'仅添加'+fileAction(t):'填入表单'
  };
  document.querySelectorAll('[data-fill]').forEach(b=>b.onchange=update);update();
  $('smartApply').onclick=()=>{
@@ -263,6 +263,6 @@ function smartReview(obj){
    el.value=hints[k];el.dispatchEvent(new Event('change'));el.dispatchEvent(new Event('input'))
   }
   if(file){addFile(file);(page.importIds||(page.importIds=[])).push(file.id)}
-  delete page.smartText;smart=null;msg((keys.length?'已填入 '+keys.length+' 项':'已添加附件')+'，请核对后再保存')
+  delete page.smartText;smart=null;msg((keys.length?'已填入 '+keys.length+' 项':'已添加'+fileAction(t))+'，请核对后再保存')
  }
 }

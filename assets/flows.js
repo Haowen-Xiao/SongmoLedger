@@ -1,6 +1,6 @@
 // Index payments and installment plans once, then consume payments in due-date order.
 function flowMoney(rows,by){
- const paid=new Map(),cash=new Map(),plans=new Map();
+ const directed=planTotals(rows),paid=new Map(),cash=new Map(),plans=new Map();
  for(const r of rows){
   if(r.t===3)cash.set(r.contract,(cash.get(r.contract)||0)+r.amount);
   if(r.t===8&&by.get(r.source)?.t===3)paid.set(r.part,(paid.get(r.part)||0)+r.amount);
@@ -9,13 +9,9 @@ function flowMoney(rows,by){
    plans.get(r.part).push(r)
   }
  }
- function balance(b,c){
-  let remaining=b.amount-(paid.get(b.id)||0),money=b.amount-remaining,due='',scheduled=0;
-  for(const plan of (plans.get(b.id)||[]).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id))){
-   if(money<plan.amount&&!due)due=plan.date;
-   money=Math.max(0,money-plan.amount);scheduled+=plan.amount
-  }
-  if(remaining&&scheduled<b.amount&&c.due&&(!due||c.due<due))due=c.due;
+ function balance(b,c,rest){
+  const remaining=rest??(b.amount-(paid.get(b.id)||0));
+  const due=applyPlanPayments(plans.get(b.id)||[],b.amount-remaining,directed).find(r=>r.remaining&&r.d)?.d||'';
   return {remaining,due}
  }
  return {balance,cash}
@@ -81,7 +77,7 @@ function flowModel(rows,range,scope){
    const value=balance(r,c);unpaid-=value.remaining;
    if(selected(p))connect(p,r.amount,value)
   }
-  if(all&&free>0&&(!scope||scope.ids.has(c.id)))connect(null,free,{remaining:Math.max(0,unpaid),due:unpaid>0?c.due||'':''});
+  if(all&&free>0&&(!scope||scope.ids.has(c.id)))connect(null,free,balance({id:c.id,amount:free},c,Math.max(0,unpaid)));
   if(all&&(!scope||scope.pages===1&&!scope.filtered)&&left.has(c.org)){
    const g=left.get(c.org),a=g.nodes.get(c.id);
    if(a){g.remaining+=c.amount-(cash.get(c.id)||0)-a.remaining;a.remaining=c.amount-(cash.get(c.id)||0);if(!a.remaining)a.due=''}

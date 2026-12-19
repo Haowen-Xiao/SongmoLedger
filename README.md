@@ -1,73 +1,73 @@
-# 松墨账簿 · Songmo Ledger
+# Songmo Ledger · 松墨账簿
 
-**简体中文** · [English](README.en.md) · **[在线体验 Playground](https://haowen-xiao.github.io/SongmoLedger/)**
+[简体中文](README.zh-CN.md) · **English** · **[Try the Playground](https://haowen-xiao.github.io/SongmoLedger/#en)**
 
-在 Android 手机上按项目管理合同、发票和收付款。业务记录和附件保存在本机，日常使用不需要服务器。支持 Android 8 及以上版本，建议使用较新的 Android System WebView。
+Manage contracts, invoices, payments and expenses by project on Android. Records and attachments stay on the device. Day-to-day use requires no server. The app runs on Android 8 or later with a recent Android System WebView. The app interface is in Chinese.
 
-打开「总览 → 右上角设置 → 页面排版」，可在「标准」与「紧凑」之间切换。紧凑模式缩小留白，保留字号和页面顺序。安卓端会记住选择，偏好不随账本导出。
+On Overview, open Settings (设置) → 页面排版 to choose Standard (标准) or Compact (紧凑). Compact reduces spacing while keeping font sizes and page order. Android remembers the choice locally. It is excluded from ledger backups.
 
-## 安装与更新
+## Installation and updates
 
-从 [GitHub Releases](https://github.com/Haowen-Xiao/SongmoLedger/releases/latest) 下载签名 APK。2.5.2 及更早版本请先备份，再直接覆盖安装，切勿卸载或清除存储。
+Download the signed APK from [GitHub Releases](https://github.com/Haowen-Xiao/SongmoLedger/releases/latest). For versions up to 2.5.2, back up first and install over the existing app. Do not uninstall or clear storage.
 
-从 2.6.0 起，每次冷启动向 GitHub 检查一次正式版，也可在「设置 → 检查更新」手动检查。请求不包含账本、附件或助手密钥。只有主动选择下载才会获取 APK。应用核对大小、SHA-256、包名、版本和签名后交给系统确认安装。如果系统要求允许此来源安装应用，可在安装后关闭权限。
+Starting with 2.6.0, the app checks GitHub for a stable release once per cold launch and on demand in Settings (设置 → 检查更新). Requests exclude ledger data, attachments and API keys. Downloads require your approval. The app verifies size, SHA-256, package, version and signing certificate before Android asks you to confirm installation. You may revoke installation permission afterwards.
 
-发布维护者需递增 versionCode，并使用原签名密钥。正式发布标签为 `vX.Y.Z`，附件为 `SongmoLedger-X.Y.Z.apk`，GitHub API 必须返回 SHA-256。自行签名的构建无法直接使用官方签名包升级。
+Maintainers must increment versionCode, use the original signing key and publish a stable `vX.Y.Z` release with a `SongmoLedger-X.Y.Z.apk` asset and SHA-256 digest in the GitHub API. Builds signed with a different key cannot install the official update in place.
 
-## 先试一笔共用采购
+## Try a shared purchase
 
-打开 [Playground](https://haowen-xiao.github.io/SongmoLedger/)，在「总览 → 图表统计 → 供货流向桑基图」点选「网络设备集采」的流带。5 万元合同中，书院项目分到 3.5 万元，展厅项目分到 1.5 万元。你还可以在「合同」切换采购和销售，或在「项目」查看各自毛利。
+Open the [Playground](https://haowen-xiao.github.io/SongmoLedger/#en). In Overview (总览), scroll to the Sankey diagram (供货流向桑基图) and select either ribbon from 网络设备集采. The school project takes ¥35,000 of a ¥50,000 purchase and the exhibition project takes ¥15,000. Use Contracts (合同) to switch between purchases and sales, or Projects (项目) to compare margins.
 
-演示使用虚构数据，刷新页面或点击「重置演示」即可还原。请勿输入真实资料。文件、语音、日历与云端 AI 仅在安卓端可用。
+The demo uses fictional records. Refresh the page or select **Reset demo** to start over. Please keep real data out of the demo. Files, voice input, calendar integration and cloud AI require the Android app.
 
-本地体验只需要 Node.js，在仓库根目录运行 `npm ci` 和 `node playground/build.cjs`，然后用浏览器打开 `build/playground/index.html`。
+To run the demo locally with Node.js, run `npm ci` and `node playground/build.cjs` from the repository root. Open `build/playground/index.html` in a browser.
 
-## 使用
+## Working with the ledger
 
-1. 建立客户和供应商档案，同一单位可以兼具两种身份。
-2. 创建项目并绑定客户，添加销售合同和采购供应商。采购合同可按金额分给多个项目，发票和实际收付款归入合同。
-3. 在项目中登记杂费和约定结款计划。总览按立项日期筛选，供货流向图显示采购份额与对应项目的销售额。点流带或节点查看详情。
-4. 在新建表单中选择语音、文字或导入识别。也可通过安卓分享单份文件，先选记录类型或只作为附件。微信入口打开微信后，需从聊天里手动分享回来，具体菜单和文件权限取决于微信版本。
+1. Add customers and suppliers under 单位. A company can have both roles.
+2. Assign each project a customer, then link its sales contracts and suppliers. Allocate a purchase across projects by amount. Record invoices and payments against the contract.
+3. Enter expenses. Confirm payments against an installment or create an already settled installment. Schedule installments in contract details by amount or percentage of the project share or unallocated balance. Amounts are fixed when saved. Legacy contract dates do not trigger payment reminders. Dated payments can be added to the calendar. Text conditions appear separately. New payments apply only to the selected installment. Filter the overview by project start date. The Sankey diagram shows purchase allocations on the left and sales values on the right. Click a ribbon or node for details.
+4. Fill a new record by typing, dictating or importing a file. When sharing a single file from Android, choose a record type or attach the original to an existing record. The WeChat shortcut opens WeChat. Share the file back from its chat menu if your version and file permissions allow it.
 
-## 松墨助手
+## Read-only assistant
 
-- 从总览进入助手，直接点「帮我检查账本」或输入「今年哪个客户利润最高？」。「关键词查账」与快捷查询使用固定规则，无需 API 或本地大模型，可用「」标注要查的名称或编号。请核对结果注明的对象、日期和计算范围。
-- 客户毛利按立项时间汇总项目，扣除已分配采购和杂费。查合同按签订日期，发票按开票日期，到期按约定结款日。「已付未足额收票」用每份采购合同已付款减已收票的正差，供人工复核。
-- 「设置 → 松墨助手 · API」填写完整 HTTPS Chat Completions 地址、模型名和 API 密钥。密钥由 Android Keystore 中的密钥加密保存在本机，支持移除，不导出。与新建表单的云端提取配置分开。
-- 点「问 AI」并确认后发送问题和固定工具说明。问题本身可能包含敏感信息。助手不发送账本、原件或本机计算结果。只接受限定的查询指令，计算和试算在本机完成。模型可能误解意图，结果可点开核查。在线演示只提供关键词和快捷查账。
+- Open 松墨助手 from Overview. Try 帮我检查账本 for a local review. Keyword and shortcut queries use fixed rules offline. Only 问 AI calls a language model via the configured API. Enclose names in 「」 to specify a filter. Check the period and scope on the result card. Tap an entry to inspect its source.
+- Project margins group by start date, net of allocated purchases and expenses. Contracts use signing dates, invoices use issue dates, and due items use settlement dates. Invoice gaps compare amounts paid with invoices received per purchase contract.
+- In 设置 → 松墨助手 · API enter a complete HTTPS Chat Completions endpoint, model ID and key. The assistant key is encrypted using Android Keystore, can be removed and is excluded from backups. Document extraction uses separate settings.
+- Cloud parsing requires confirmation per question. Only the question and fixed tool instructions are sent. The question may contain private information. The app validates a restricted query plan and computes results locally. Check the interpretation before relying on the answer. The playground supports local queries only.
 
-## 数据与隐私
+## Data and privacy
 
-- 「设置 → 应用锁」可开启系统验证，后台返回后点屏幕解锁。Android 11 起使用系统强生物识别或锁屏密码，旧系统使用锁屏密码。应用锁限制截屏，不加密本机数据。请保留系统锁屏凭据。
-- 「设置 → 数据与备份」可选单文件加密备份 `.smbak`。请保留多份异地副本，密码单独保存，遗忘后无法找回。该格式在完整 ZIP 外使用 PBKDF2-HMAC-SHA256（600,000 次、随机 32 字节盐）与 AES-256-GCM 分块认证，结尾也校验。旧版无法读取该格式。
-- 只读试恢复会使用应用私有缓存暂存内容。可比较记录差异、搜索并抽查附件，退出后清理临时文件。使用其他应用查看原件时对方会获得该文件的读取权限。正式恢复需重新选择文件并确认。
-- 新建单据时会检查编号、金额、日期和已有附件校验值。疑似重复可核对后继续，发票号码必须唯一。旧附件尚无校验值时无法按内容匹配。
+- Enable 应用锁 in Settings for strong system biometrics or device credentials on Android 11+, and device credentials on older versions. Tap to unlock on return from the background. Screen capture is restricted while enabled. This does not encrypt on-device data.
+- Settings → 数据与备份 supports encrypted `.smbak` files. Keep the password separately. Lost passwords cannot be recovered. The complete ZIP is wrapped using PBKDF2-HMAC-SHA256 (600,000 iterations, random 32-byte salt) and chunked AES-256-GCM with an authenticated end marker. Earlier app versions cannot import this format.
+- 预览备份 checks the backup in private temporary storage. Compare records and inspect original attachments before choosing a separate restore. An external viewer receives read access to the chosen file. Closing the preview removes temporary files.
+- Possible duplicates are flagged by reference, amount, date and available file hashes. Check before proceeding. Invoice numbers remain unique. Legacy files without hashes cannot be compared by content.
 
 
-- 总览可导出单个**未加密 ZIP**，包含已保存记录和关联的原始附件。妥善保管备份。恢复会替换现有数据，卸载或清除存储会删除本机数据。单个附件上限 100 MB。
-- 每次保存会校验并保留当前副本和最多 12 个历史版本。误删时进入「数据与备份 → 查看本机历史版本」。主账本校验失败后暂停写入，可选择历史版本或导入 ZIP。历史版本共用附件，账本记录上限为 16 MiB。请定期将已核验的 ZIP 另存到手机之外的安全位置，保留多份。应用不会自动上传。
-- 为保持覆盖升级与备份兼容性，保留历史包名 cn.weiye.ledger 和压缩包内部数据文件名。只有相同签名才能覆盖安装。换签名前请先备份并验证恢复。
-- 图片和 PDF 前三页由本机 OCR 识别。也可提取 DOCX 正文与 UTF-8 TXT 文件。字段匹配可能出错，保存前需人工核对。
-- 在新建表单中点「语音或文字填写 → 语音输入」，允许麦克风后等到显示「正在听写」再说话，点「完成听写」核对文字。普通话听写使用内置 Vosk 模型，不依赖系统语音服务或 API。每段最多 60 秒，音频仅在内存中处理，离开前台将取消。首次识别请预留至少 100 MB 可用空间。拒绝权限后可以从提示进入应用设置。
-- 云端 AI 需自行填写兼容 Chat Completions 的 HTTPS 接口、模型名称和密钥。确认后才发送选定文字与字段说明。单据提取密钥仅保留在当前进程内，请勿提交到仓库。
-- 提醒可手动加入系统日历。日历、未保存的内容和无关联文件不随备份导出。
+- Export one **unencrypted ZIP** from Overview. It contains saved records and linked files. Keep it secure. Restoring replaces the ledger. Uninstalling the app or clearing storage removes local data. Each attachment can be up to 100 MB.
+- Each save verifies a local mirror and retains up to 12 previous versions. Open 数据与备份 → 找回之前的记录 to undo mistakes. If integrity checks fail, normal writes stop until recovery from history or ZIP. Versions share attachments. The JSON ledger is limited to 16 MiB. Keep multiple verified ZIPs securely off the phone. There is no automatic cloud backup.
+- The original package ID `cn.weiye.ledger` and archive entry names preserve compatibility. In-place upgrades require the same signing key. Verify a backup before switching signatures.
+- On-device OCR reads images and the first three and last pages of PDFs. DOCX text, tables and UTF-8 TXT are also supported. Import one document at a time. Review source snippets and resolve conflicts before saving contract, invoice, payment, expense, company or project fields.
+- In a new form, choose 语音或文字填写 → 语音输入. Grant microphone access, wait for 正在听写 and tap 完成听写 to transcribe. Mandarin dictation runs offline with Vosk. Audio stays in memory for up to 60 seconds of recording and the subsequent transcription. Leaving the foreground cancels dictation. Allow 100 MB of free space for first use. Review names and numbers before applying.
+-  Optional cloud extraction requires a Chat Completions-compatible HTTPS endpoint, model and API key. Only the reviewed text and field definitions are sent after confirmation. The extraction key stays in process memory. Keep credentials out of the repository.
+- You can add reminders to the system calendar. Backups exclude calendar events, unsaved changes and unlinked files.
 
-## 从源码构建
+## Build the Android app
 
-需要 JDK 17、Android SDK Platform 35、Build Tools 35.0.0、Node.js 24、Python 3.9+ 和 zip。首次构建需联网下载依赖。脚本校验 OCR 和语音依赖的 SHA-256。构建时会自动执行 `prepare-voice.py`。
+Use JDK 17, Android SDK Platform 35, Build Tools 35.0.0, Node.js 24, Python 3.9+ and zip. The first build downloads dependencies. The preparation script verifies SHA-256 hashes for the OCR and voice dependencies. The build runs `prepare-voice.py` automatically.
 
 ```bash
 npm ci
 python3 prepare-ocr.py
 export ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
 export BT="$ANDROID_HOME/build-tools/35.0.0"
-# 配置本地签名库路径 KEYSTORE 和口令 KEYPASS，使用单个私钥条目
+# Set KEYSTORE and KEYPASS for a local keystore with one private key entry.
 bash build.sh
 ```
 
-产物位于 build/SongmoLedger-2.6.0.apk。签名密钥、真实业务记录、附件和 API 密钥均不包含在仓库中。
+The build produces `build/SongmoLedger-2.7.0.apk`. The repository excludes signing credentials, real ledger data, attachments and API keys.
 
-## 测试
+## Tests
 
 ```bash
 node bundle.cjs
@@ -75,13 +75,14 @@ node test.cjs
 node project-test.cjs
 node flow-test.cjs
 node smart-test.cjs
+node document-test.cjs
 node safety-test.cjs
 node playground/test.cjs
 ```
 
-运行 `node layout-test.cjs` 可检查两种排版下的 9 种屏幕尺寸。默认使用 macOS 的 Chrome，其他系统请设置 `CHROME` 为浏览器可执行文件路径。
+Run `node layout-test.cjs` to check both densities at nine viewport sizes. It defaults to Chrome on macOS. Set `CHROME` to your browser executable on other systems.
 
-备份测试另需 org.json:json:20240303。将其 JAR 路径设为 JSON_JAR 后运行以下命令。
+The archive tests also require `org.json:json:20240303`. Set `JSON_JAR` to its JAR path.
 
 ```bash
 mkdir -p build/archive-test
@@ -92,8 +93,8 @@ java -cp "build/archive-test:$JSON_JAR" cn.weiye.ledger.VaultTest
 node stress-test.cjs
 ```
 
-## 来源与授权
+## Credits and license
 
-感谢 [柒衡 ERP](https://github.com/qingyu6688/qiheng-erp) 为早期原型提供参考。该版本已移除早期使用的柒衡图标和校验函数。感谢 [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)、[RapidOCR](https://github.com/RapidAI/RapidOCR) 和 [ONNX Runtime](https://github.com/microsoft/onnxruntime) 提供本机文字识别所需模型和运行库。
+[Qiheng ERP](https://github.com/qingyu6688/qiheng-erp) informed the early prototype. Its icon and validation helper have been removed. [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR), [RapidOCR](https://github.com/RapidAI/RapidOCR) and [ONNX Runtime](https://github.com/microsoft/onnxruntime) provide models and runtime components for local OCR.
 
-原创代码与图标以 [MIT](LICENSE) 许可发布。第三方依赖沿用各自许可，详见 [来源与第三方许可](THIRD_PARTY.md)。
+Original code and artwork are released under the [MIT License](LICENSE). Dependencies retain their respective licenses. See [third-party notices](THIRD_PARTY.md).

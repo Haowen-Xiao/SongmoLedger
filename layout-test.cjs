@@ -31,7 +31,14 @@ function run(){
     if(!dense)normal=y;else if(y>=normal)throw Error('spacing');
     w.go({settings:true});check('settings');
     w.go({agent:true});check('assistant');w.sampleAsk(0);check('review');
-    w.go({backup:true});check('backup');w.passwordPanel(true);check('password');w.hidePanel();
+    Object.assign(w.Phone,{secureExport(){},tryBackup(){},versions:()=>'[]',backupStatus:()=>'{"time":1700000000000,"current":false}'});
+    w.go({backup:true});check('backup');
+    d.querySelector('.copyCard .primary').click();check('backup options');
+    d.querySelector('.copyOptions button').click();check('password');w.hidePanel();
+    w.go({ledgerHelp:true});check('help');
+    w.edit(9,'',{part:'contract101project01',amount:100000});check('appointment');
+    d.querySelectorAll('.apptToggle button+button').forEach(b=>b.click());check('conditional appointment');
+    w.goBack(true);
     for(const t of [1,4,5,6]){
      w.tab(t);check('list'+t);w.showSort();check('sort'+t);w.hidePanel();
      d.querySelector('#rows .row').click();check('detail'+t);

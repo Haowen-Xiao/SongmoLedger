@@ -8,7 +8,7 @@ for(const [t,kind,pre] of [
  [1,'合同'],[4,'单位资料'],[5,'发票'],[6,'其他附件'],[3,'收付款凭证'],
  [7,'合同关联资料',{contract:'contract201',project:'project01'}],
  [8,'分配凭证',{part:'contract101project01',source:'paycontract101project01'}],
- [9,'分期凭证',{part:'contract101project01'}],[10,'杂费凭证',{project:'project01'}],
+ [9,'预约凭证',{part:'contract101project01'}],[10,'杂费凭证',{project:'project01'}],
  [11,'供应商资料',{project:'project01'}]
 ]){
  w.tab(0);w.edit(t,'',pre);
@@ -69,10 +69,10 @@ assert.equal(writes,0);
 const less=rows.filter(x=>x.id!=='invoicecontract201');phone.load=()=>JSON.stringify(less);w.loadLedger();w.go({agent:true});
 query('已付款但没收齐发票',/¥35,000/);
 w.tab(0);const repeat=rows.find(x=>x.t===3&&x.amount===1200000);
-w.edit(3,'',{contract:repeat.contract});$('f_amount').value='12000';$('f_date').value=repeat.date;
+w.finishPlan('plancontract202project02');$('f_amount').value='12000';$('f_date').value=repeat.date;
 d.querySelector('footer .primary').click();$('saveAnyway').click();assert.equal(writes,0,'existing overpayment guard must still apply');
 const eligible=rows.map(x=>x.id===repeat.id||x.source===repeat.id?{...x,amount:50000}:x);
-phone.load=()=>JSON.stringify(eligible);w.loadLedger();w.edit(3,'',{contract:repeat.contract});$('f_amount').value='500';$('f_date').value=repeat.date;
+phone.load=()=>JSON.stringify(eligible);w.loadLedger();w.finishPlan('plancontract202project02');$('f_amount').value='500';$('f_date').value=repeat.date;
 d.querySelector('footer .primary').click();$('saveAnyway').click();assert.equal(writes,1);
 console.log('PASS local tools, cloud confirmation, invalid plans, read-only trial, duplicate guards and allowed repeat payments');
 w.close()

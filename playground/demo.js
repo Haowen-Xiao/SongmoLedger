@@ -16,11 +16,12 @@ for(const [id,name,org] of [['project01','书院网络升级','customer1'],['pro
 }
 function deal(id,name,org,side,amount,offset,parts){
  const code=(side==='采购'?'CG-':'XS-')+id.slice(-3);
- record(1,id,name,{code,org,side,amount,date:sampleDate(-12),due:sampleDate(offset)});
+ record(1,id,name,{code,org,side,amount,date:sampleDate(-12)});
  record(5,'invoice'+id,'2026000'+id.slice(-3),{contract:id,amount,date:sampleDate(-7),detail:name});
  for(const [project,value,paid] of parts){
   const part=id+project;
   record(7,part,null,{contract:id,project,amount:value});
+  if(value>paid)record(9,'plan'+part,null,{part,amount:value,date:sampleDate(offset)});
   if(!paid)continue;
   const source='pay'+part;
   record(3,source,name+(side==='采购'?'付款':'回款'),{contract:id,amount:paid,date:sampleDate(-3)});

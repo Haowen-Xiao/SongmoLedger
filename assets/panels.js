@@ -52,9 +52,9 @@ function showSort(){
  if(t===6)groups.push(['names','项目名称','az','za'],['cash','经营数据','income','profit'],['clock','剩余款项','ar','ap']);
  if(t!==4&&t!==6)groups.push(['date',t===1?'签订日期':'开票日期','newdate','olddate'],['cash',t===1?'合同金额':'发票金额','high','low']);
  if(t===4)groups.push(['names','单位名称','az','za'],['cash','往来款项','ar','ap'],['org','业务往来','count','limit']);
- if(t===1)groups.push(['names','合同名称','az','za'],['date','履约时间','due','end'],['org','其他','remaining','company']);
+ if(t===1)groups.push(['names','合同名称','az','za'],['date','收付款时间','due'],['org','其他','remaining','company']);
  if(t===5)groups.push(['org','其他','company','no']);
- const short={recent:'最近优先',old:'最早优先',newdate:'从新到旧',olddate:'从旧到新',az:'升序 A–Z',za:'降序 Z–A',high:'从高到低',low:'从低到高',company:'单位名称升序',due:'约定结款日优先',end:'合同到期日优先'};
+ const short={recent:'最近优先',old:'最早优先',newdate:'从新到旧',olddate:'从旧到新',az:'升序 A–Z',za:'降序 Z–A',high:'从高到低',low:'从低到高',company:'单位名称升序',due:'约定结款日优先'};
  panel('排序方式','<div class="panelBody sorts">'+groups.map(([ic,name,...keys])=>'<section><h3>'+glyph(ic)+name+'</h3><div class="twos">'+keys.map(k=>'<button data-sort="'+k+'" aria-pressed="'+(current===k)+'">'+(short[k]||sortNames[k])+(current===k?glyph('check'):'')+'</button>').join('')+'</div></section>').join('')+'</div><div class="sheetFoot"><button onclick="hidePanel()">取消</button></div>');
  activePanel.layer.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{changeSort(b.dataset.sort);hidePanel(false)});
 }
@@ -78,7 +78,7 @@ function choose(f,name){
    if(!o.textContent.toLowerCase().includes(q.toLowerCase().trim()))continue;
    const b=document.createElement('button'),[main,...sub]=o.textContent.split(' · ');
    b.setAttribute('aria-pressed',o.selected);b.innerHTML='<span>'+esc(main)+(sub.length?'<small>'+esc(sub.join(' · '))+'</small>':'')+'</span>'+(o.selected?glyph('check'):'');
-   b.onclick=()=>{f.value=o.value;f.onchange();hidePanel(false)};box.appendChild(b)
+   b.onclick=()=>{f.value=o.value;f.dispatchEvent(new Event('change'));hidePanel(false)};box.appendChild(b)
   }
   if(!box.children.length)box.innerHTML='<div class="empty">没有匹配的选项</div>'
  }
@@ -87,7 +87,7 @@ function choose(f,name){
 function calendar(f,name){
  let [y,m]= (f.value||today()).split('-').map(Number),yearMode=false;
  panel(name,'<div class="panelBody cal"><div class="line"><button aria-label="上一页" id="prev">'+glyph('back')+'</button><button id="month"></button><button aria-label="下一页" id="next">'+glyph('next')+'</button></div><div id="days"></div></div><div class="sheetFoot line"><button id="clearDate">清空</button><button id="todayDate">今天</button></div>');
- const pad=n=>String(n).padStart(2,'0'),set=v=>{f.value=v;f.onchange();hidePanel(false)};
+ const pad=n=>String(n).padStart(2,'0'),set=v=>{f.value=v;f.dispatchEvent(new Event('change'));hidePanel(false)};
  function draw(){
   $('month').innerHTML=y+' 年 '+(yearMode?'':m+' 月')+glyph('down');
   const box=$('days');box.className=yearMode?'years':'';

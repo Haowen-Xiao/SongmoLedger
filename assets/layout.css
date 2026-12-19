@@ -103,11 +103,11 @@ header .line{gap:7px}
 .agentEntry small{margin:0}
 .compact .agentEntry{padding:9px 11px;margin-top:8px}
 .queryBox textarea{background:#f2f6f7;margin:10px 0;resize:none}
-.queryBox button{flex:1;font-size:14px;padding:12px 4px}
+.queryBox button{flex:1;font-size:var(--text-control);padding:12px 4px}
 .queryBox .line+small{margin-top:10px}
 .questions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.questions button{font-size:14px;color:#15665e;min-height:48px}
-.agentResult strong{display:block;font-size:23px;color:#006d60;margin-bottom:5px}
+.questions button{font-size:var(--text-control);color:#15665e;min-height:48px}
+.agentResult strong{display:block;font-size:var(--text-title);color:#006d60;margin-bottom:5px}
 .agentResult h2{margin:7px 0}
 .panelBody input:not([type=checkbox]):not([type=radio]){background:#f1f5f6}
 #passError,#configError{color:#ac392a}
@@ -118,3 +118,20 @@ header .line{gap:7px}
 .compare small{margin:0 0 4px;color:#087666}
 .compare small+small,.compare small:not(:first-child){margin-top:10px}
 .review{margin:9px 0;background:white;border-radius:14px;padding:13px}.review summary{color:#075b53;font-weight:600}.review .card{background:#f3f7f7}.review .row{border-top:1px solid #e8efef}
+.copyCard.card{background:linear-gradient(125deg,#e5f6f0,#fff);border:1px solid #d0e9e1;padding:18px}
+.copySummary strong{color:#075b53;font-size:var(--text-subtitle)}
+.copySummary small,.copyCard>small{color:#486673;line-height:1.55}
+.copyCard .wide.primary{display:flex;align-items:center;justify-content:center;gap:8px;margin:16px 0 8px}
+.copyCard>small{text-align:center}
+.copyOptions button:first-child{background:#e9f6f1;color:#075b53}
+.copyOptions em{display:inline-block;font-style:normal;font-size:var(--text-caption);background:#ccece1;padding:2px 7px;border-radius:8px}
+.copyOptions svg{flex:none;width:18px}
+.compact .copyCard.card{padding:14px}
+.compact .copyCard .wide.primary{margin:10px 0 6px}
+input[data-currency]{font-variant-numeric:tabular-nums;font-weight:600;letter-spacing:.025em}
+.amountReading:not([hidden]){display:block;color:#006d5f;margin:6px 2px 2px;font-size:var(--text-control);line-height:1.45;font-weight:600;font-variant-numeric:tabular-nums}
+.amountReading.invalid{color:#ac402c}
+.moneyBox{position:relative;min-width:0}
+.moneyBox .amountReading{text-align:right}
+.moneyBox.inlineWan input{padding-right:6em}
+.moneyBox.inlineWan .amountReading:not([hidden]){position:absolute;right:12px;top:50%;transform:translateY(-50%);margin:0;pointer-events:none}

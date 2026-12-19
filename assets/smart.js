@@ -35,9 +35,6 @@ function localFields(t,source){
   return parts.map(n=>n.padStart(2,'0')).join('-')
  }
  result.date=date(({1:'签订日期|签约日期|签订时间|签订|签约',5:'开票日期|开票时间',6:'立项日期',3:'收款日期|付款日期|交易日期'})[t]||'发生日期')||date('^|(?:^|,|\\n)日期');
- result.due=date('约定结款日|结款日期|付款日期|付款时间|回款时间|回款日期|约定|应于|最迟')||grab(/((?:20\d\d年)?\d+月\d+日?)(?=前?(?:付款|回款|结款|付清))/);
- if(result.due&&!/^\d{4}-/.test(result.due))result.due=date('(?='+result.due+')');
- result.end=date('合同到期日|有效期至');
  const capture=label=>grab(new RegExp('(?:'+label+')[\\s:为是叫]*([^,。;\\n:]{2,60}?)(?=合同编号|金额|总价|编号|签订日期|开票日期|,|。|;|\\n|$)'));
  if(t===1){
   result.code=code;result.name=capture('合同名称|合同名叫|合同叫')||grab(/(?:^|\n)([^,。\n]{2,25}合同)(?:$|\n|,)/);
@@ -147,7 +144,7 @@ function offerImport(hasFile=true){
  const blocked=t=>!page.form&&((t===1||t===6)&&!list(4).length?'需要先建单位':[3,5].includes(t)&&!list(1).length?'需要先建合同':t===10&&!list(6).length?'需要先建项目':'');
  const attach=page.form?'仅添加'+fileAction():'作为已有记录的附件';
  panel('这份内容怎么导入？','<div class="panelBody shareChoices">'+
-  (types.length?'<small>'+(page.form?'保留当前表单，先核对再填入':'选择要新建的类型，选好后再识别')+'</small><div class="shareGrid">'+types.map(t=>'<button data-new="'+t+'" '+(blocked(t)?'disabled':'')+'>'+glyph(({1:'agreement',5:'bill',3:'cash',6:'folder',4:'org',10:'extra'})[t])+'<span>'+(page.form?'填入当前':'新建')+importLabels[t]+(blocked(t)?'<small>'+blocked(t)+'</small>':'')+'</span></button>').join('')+'</div>':'')+
+  (types.length?'<small>'+(page.form?'保留当前表单，先核对再填入':'选择要新建的类型，选好后再识别')+'</small><div class="shareGrid">'+types.map(t=>'<button data-new="'+t+'" '+(blocked(t)?'disabled':'')+'>'+glyph(({1:'agreement',5:'bill',3:'cash',6:'folder',4:'org',10:'extra'})[t])+'<span>'+(page.form?'填入当前':'新建')+(t===3&&!page.form?'已结清计划':importLabels[t])+(blocked(t)?'<small>'+blocked(t)+'</small>':'')+'</span></button>').join('')+'</div>':'')+
   (hasFile?'<button id="shareFile" class="sourceRow">'+glyph('clip')+'<span>'+esc(attach)+'<small>保留原文件，不识别文字</small></span>'+glyph('next')+'</button>':'')+'</div>','sheet',()=>{rejectIncoming();if(resume)smartPanel();else smart=null});
  document.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>{
   const t=Number(b.dataset.new);
@@ -215,7 +212,12 @@ function smartDictate(s){if($('smartText')){$('smartText').value=($('smartText')
 function smartResult(file,text){
  smartStop();if(!smart)return;
  smart.file=file;smart.text=(smart.text+'\n'+text).trim().slice(0,24000);
+ if(file&&text.trim())return reviewDocument();
  smartPanel(!text?'未提取到文字，可手填或仅附上原件。':'')
+}
+function reviewDocument(){
+ const report=documentFields(smart.t,smart.text);
+ smartReview(report.values,report)
 }
 function smartPanel(warning=''){
  const s=smart;
@@ -225,7 +227,7 @@ function smartPanel(warning=''){
  '<div class="twos"><button id="voice">语音输入</button><button id="readDoc" '+(s.file?'disabled':'')+'>导入识别</button></div>'+
  (s.file?'<div class="fileHint">'+esc(s.file.name)+' · 原件将随表单保存</div>':'')+
  '<small id="voiceNote" role="status">'+(Phone.finishVoice?'普通话离线听写，最长 60 秒。说完点「完成听写」，录音不保存、不上传。':'语音输入请使用安卓应用。')+'</small><button id="micSettings" hidden>打开应用权限设置</button>'+
- '<small>支持图片、PDF 前 3 页、DOCX 正文和 TXT。</small>'+
+ '<small>支持图片、PDF 前 3 页及末页、DOCX 正文和 TXT。</small>'+
  (warning?'<p class="warn">'+esc(warning)+'</p>':'')+
  '<button id="aiOpen">云端 AI 提取 ›</button><small>仅手动确认后发送上方文字，默认在手机处理。</small></div>'+
  '<div class="sheetFoot"><button class="smartMain" id="parseLocal">本机提取并核对</button></div>');
@@ -243,7 +245,7 @@ function smartPanel(warning=''){
   Phone.listen(s.voice)
  };
  $('readDoc').onclick=()=>{if(s.voice)return cancelVoice();sync();sourceMenu(true)};
- $('parseLocal').onclick=()=>{sync();smartReview(localFields(s.t,s.text))};
+ $('parseLocal').onclick=()=>{sync();if(s.file)reviewDocument();else smartReview(localFields(s.t,s.text))};
  $('aiOpen').onclick=()=>{sync();cloudPanel()}
 }
 function cloudPanel(){
@@ -262,7 +264,7 @@ function cloudPanel(){
   if(!/^https:\/\/[a-zA-Z0-9.-]+(:\d+)?\/[\w./-]+$/.test(url)||!model||!key||!text)return $('aiWarning').textContent='请填写完整的 HTTPS 接口、模型、密钥和文字';
   service={url,model,key};hidePanel(false);
   ask('info','确认发送至 '+new URL(url).host+'？','将发送 '+text.length+' 字及字段说明，服务商可能留存数据或收费。不会发送附件和其他台账记录。','确认发送',()=>{
-   smartWait('正在等待云端 AI…');Phone.extract(url,key,model,JSON.stringify(smartSchema(smart.t)),text)
+   smartWait('正在等待云端 AI…');Phone.extract(url,key,model,JSON.stringify(smartSchema(smart.t))+'。目标为'+importLabels[smart.t]+'。'+documentRules[smart.t].guide,text)
   },cloudPanel)
  }
 }
@@ -271,19 +273,23 @@ function smartAnswer(answer){
  try{smartReview(JSON.parse(answer.trim().replace(/^\x60{3}(?:json)?\s*/i,'').replace(/\x60{3}$/,'')))}
  catch(e){smartPanel('模型未返回可用字段，请改用本机提取')}
 }
-function smartReview(obj){
+function smartReview(obj,report=null){
  const {t,file}=smart,hints=validHints(t,obj);
  const options=fields[t].filter(([k])=>hints[k]!==undefined);
  
  if(activePanel)hidePanel(false);
- panel('核对'+kinds[t]+'字段','<div class="panelBody intake"><small>勾选要填入的内容。请核对'+({1:'金额、方向和日期',5:'关联合同、金额和开票日期',4:'单位名称和类型',6:'客户和立项日期',3:'关联合同、金额和日期',10:'金额和收款人'})[t]+'，其余字段可在表单补充。</small>'+
+ const caption=k=>fields[t].find(a=>a[0]===k)?.[1]||k;
+ const info=report?'<div class="scanSummary"><b>'+esc(report.kind)+' · 匹配 '+options.length+' 项</b>'+
+  (report.missing.length?'<small>需补充或核对 '+esc(report.missing.map(caption).join('、'))+'</small>':'')+
+  report.notes.map(n=>'<small class="warn">'+esc(n)+'</small>').join('')+'</div>':'';
+ panel('核对'+kinds[t]+'字段','<div class="panelBody intake">'+info+'<small>勾选要填入的内容。请核对'+({1:'金额、方向和日期',5:'关联合同、金额和开票日期',4:'单位名称和类型',6:'客户和立项日期',3:'关联合同、金额和日期',10:'金额和收款人'})[t]+'，其余字段可在表单补充。</small>'+
  options.map(([k,l])=>{
-  const el=page.form&&$('f_'+k),v=hints[k],replace=el&&el.value&&el.value!==v&&(draft[k]||el.value!==el.options?.[0]?.value);
-  return '<label class="smartRow"><input type="checkbox" data-fill="'+k+'" '+(replace?'':'checked')+'><span>'+l+(replace?' · 替换已有值':'')+'<b>'+esc(['org','contract'].includes(k)?title(get(v)):v)+'</b></span></label>'
+  const el=page.form&&$('f_'+k),v=hints[k],replace=el&&el.value&&!(k==='date'&&report&&!draft.id&&el.value===today()&&draft.date===today())&&(isMoney(k)?el.value.replace(/,/g,'')!==v.replace(/,/g,''):el.value!==v)&&(draft[k]||el.value!==el.options?.[0]?.value);
+  return '<label class="smartRow"><input type="checkbox" data-fill="'+k+'" '+(replace?'':'checked')+'><span>'+l+(replace?' · 替换已有值':'')+'<b>'+esc(['org','contract'].includes(k)?title(get(v)):isMoney(k)?groupedAmount(plainAmount(v)):v)+'</b>'+(report?.evidence[k]?'<small class="scanSource">原文 · '+esc(report.evidence[k].slice(0,90))+'</small>':'')+'</span></label>'
  }).join('')+
  (!options.length?'<p>没有可靠的匹配项，可返回补充文字或手动填写。</p>':'')+
  (file?'<div class="fileHint">'+fileAction(t)+' · '+esc(file.name)+'</div>':'')+
- '</div><div class="sheetFoot line"><button id="smartReturn">返回</button><button id="smartApply" class="smartMain">填入表单</button></div>','sheet',()=>smartPanel());
+ '</div><div class="sheetFoot line"><button id="smartReturn">'+(report?'核对原文':'返回')+'</button><button id="smartApply" class="smartMain">填入表单</button></div>','sheet',()=>smartPanel());
  $('smartReturn').onclick=()=>{hidePanel(false);smartPanel()};
  const update=()=>{
   const n=document.querySelectorAll('[data-fill]:checked').length;

@@ -3,17 +3,17 @@ const $=id=>document.getElementById(id), root=$('root'), esc=v=>String(v??'').re
 const paths=['M3 10L12 3L21 10V21H15V14H9V21H3Z','M5 3H15L20 8V21H5ZM14 3V9H20M9 13H16M9 17H14','M3 7L12 2L21 7V17L12 22L3 17ZM3 7L12 12L21 7M12 12V22','M4 8H21L16 3M20 16H3L8 21','M4 20V5H12V20M12 10H20V20M2 20H22M8 9V10M8 14V15M16 14V15','M5 3H19V22L15 19L12 22L9 19L5 22ZM9 8H15M9 13H15','M15 15L21 21M17 10A7 7 0 1 0 3 10A7 7 0 1 0 17 10','M16 4L8 12L16 20','M4 12H20M12 4V20','M4 4H20V9H4ZM5 9V21H19V9M10 13H14'];
 paths[10]='M3 6H10L12 9H21V20H3ZM3 6V4H10L12 6H19V9';
 const icon=i=>'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[i]+'"/></svg>';
-const labels=['总览','合同','设备','收付款','单位','发票','项目'], kinds=['','合同','设备','收付款','往来单位','发票','项目','合同关联','单据分配','分期计划','杂费','项目供应商'];
+const labels=['总览','合同','设备','收付款','单位','发票','项目'], kinds=['','合同','设备','收付款','往来单位','发票','项目','合同关联','单据分配','收付款预约','杂费','项目供应商'];
 const fields={
  6:['name 项目名称 !','org 项目客户 org','code 项目编号','date 立项日期 date','phase 项目状态 进行中/已完结'],
  7:['project 所属项目 !','contract 关联合同 !','amount 本项目分摊金额 money!'],
  8:['part 合同关联 !','source 来源单据 !','amount 分给本项目的金额 money!'],
- 9:['part 合同关联 !','name 分期说明','date 约定结款日 date!','amount 本期约定金额 money!'],
+ 9:['part 合同关联 !','date 预约日期 date','when 时间说明','amount 预约金额 money!','percent 预约比例','basis 计算基数 money','name 款项名称'],
  10:['project 所属项目 !','name 杂费名称 !','category 杂费类型 报销/运费/差旅/人工/服务费/其他','payee 收款人','amount 杂费总额 money!','settled 累计已付 money','paidOn 最近付款日 date','due 约定付款日 date','date 发生日期 date!'],
  11:['project 所属项目 !','org 供应商 org'],
 
  4:['name 单位名称 !','role 单位类型 客户/供应商/客户及供应商','person 联系人','tel 联系电话 tel','limit 信用额度 money'],
- 1:['name 合同名称 !','code 合同编号','side 业务方向 销售/采购','org 往来单位 org','amount 合同金额 money!','date 签订日期 date','due 约定结款日 date','end 合同到期日 date'],
+ 1:['name 合同名称 !','code 合同编号','side 业务方向 销售/采购','org 往来单位 org','amount 合同金额 money!','date 签订日期 date'],
  2:['name 设备名称 !','sn 设备序列号 !','model 规格型号','buy 采购合同 buy','cost 单台进价 money','sell 销售合同 sell','price 单台售价 money','state 流转状态 在库/已交付/在途/已退回/维修中','date 状态日期 date'],
  3:['contract 关联合同 contract','amount 本次实收或实付 money!','date 实际发生日期 date!','name 收付款说明','ref 银行流水号'],
  5:['name 发票号码 !','contract 关联合同 contract','amount 发票金额 money!','date 开票日期 date!','device 关联设备 device','detail 发票内容']
@@ -48,9 +48,9 @@ function backupInfo(){
 }
 function backupHint(){
  const info=backupInfo();
- if(!info)return '';
- const label=!info.time?'还没有已核验的导出记录':info.current?'当前账本已导出并核验':'账本有新改动，请重新导出';
- return '<div class="backupState"><b>'+label+'</b><small>'+(info.time?'上次导出 '+esc(noticeTime(info.time))+'。':'')+'请把备份另存到电脑或可信的其他设备，手机丢失时才能找回。</small></div>'
+ const label=!info?'本机账本':!info.time?'还没有备份记录':info.current?'已备份最新内容':'有新改动未备份';
+ const date=info?.time?'上次备份于 '+esc(noticeTime(info.time)):'';
+ return '<div class="copySummary"><strong>'+label+'</strong><small>本机 '+data.length+' 条记录'+(date?' · '+date:'')+'</small></div>'
 }
 function refreshBackupStatus(){if($('backupState'))$('backupState').innerHTML=backupHint()}
 function gettingStarted(){
@@ -71,7 +71,7 @@ function openHistory(){
  let rows;
  try{rows=JSON.parse(Phone.versions())}catch(e){}
  if(!Array.isArray(rows))return msg('历史目录无法读取，请保留应用数据');
- panel('本机历史版本','<div class="panelBody choices"><small>按保存时间从新到旧排列，点选后先核对，再决定是否替换。</small>'+
+ panel('本机历史版本','<div class="panelBody choices"><small>历史版本与当前账本共用附件。先选择保存时间，确认后才会替换当前账本。</small>'+
  (rows.length?rows.map((r,i)=>'<button data-version="'+i+'"><span>'+esc(noticeTime(r.time))+'<small>'+r.count+' 条记录</small></span>'+glyph('next')+'</button>').join(''):'<p>暂无其他版本。下一次保存后可以在这里找回之前的记录。</p>')+'</div>');
  activePanel.layer.querySelectorAll('[data-version]').forEach(btn=>btn.onclick=()=>{
   const r=rows[btn.dataset.version];hidePanel(false);
@@ -115,7 +115,7 @@ const title=x=>x?.name|| (x?.t===3?(get(x.contract)?.side==='采购'?'付款':'�
 const today=()=>{let d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
 const yuan=n=>'¥'+(n/100).toLocaleString('zh-CN',{minimumFractionDigits:n%100?2:0,maximumFractionDigits:2}),sum=(a,k='amount')=>a.reduce((v,r)=>v+(r[k]||0),0);
 const linked=(id,t)=>rel('contract',t,id), paid=x=>sum(linked(x.id,3)),left=x=>x.amount-paid(x), contracts=s=>list(1).filter(x=>x.side===s),balance=s=>contracts(s).reduce((v,x)=>v+left(x),0);
-const isMoney=k=>['amount','cost','price','limit','settled'].includes(k),refs=['org','contract','buy','sell','device','project','part','source'];
+const isMoney=k=>['amount','cost','price','limit','settled','basis'].includes(k),refs=['org','contract','buy','sell','device','project','part','source'];
 function msg(s){clearTimeout(timer);$('toast').innerHTML=glyph(/已保存|已恢复|备份完成/.test(s)?'check':'info')+'<span>'+esc(s)+'</span>';$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,3200)}
 function busy(v){$('mask').hidden=!v}
 function go(p){
@@ -136,30 +136,28 @@ function edit(t,id='',pre={}){
  if(t===1&&!list(4).length){tab(4);return msg('请先添加客户或供应商')};if([3,5].includes(t)&&!list(1).length){tab(1);return msg('请先添加一份合同')};draft=get(id)||{t,date:today(),...pre};files=[...(draft.files||[])];go({form:t})}
 function head(s,action='',back=true){return '<header><div class="line">'+(back?'<button onclick="goBack()">'+icon(7)+'</button>':'')+'<h1>'+esc(s)+'</h1></div>'+action+'</header>'}
 function nav(t){return '<nav>'+[0,6,1,5,4].map(i=>'<button class="'+(i===t?'on':'')+'" onclick="tab('+i+')">'+icon(i===6?10:i)+labels[i]+'</button>').join('')+'</nav>'}
-function deadlines(){return projectDates().concat(...list(1).map(x=>[[list(7).some(b=>b.contract===x.id&&parts(b,9).length)&&available(x)===0&&list(7).filter(b=>b.contract===x.id).every(b=>sum(parts(b,9))===b.amount)?null:x.due,left(x)>0?(x.side==='销售'?'待收':'待付')+yuan(left(x)):''],[x.end,'合同到期']].filter(([d,s])=>d&&s).map(([d,s])=>({x,d,s})))).sort((a,b)=>a.d.localeCompare(b.d))}
+function deadlines(){return paymentDates().filter(e=>e.d)}
 function settlementDays(date,now=today()){
  const days=(Date.parse(date)-Date.parse(now))/86400000;
- return days<0?'已过期 '+(-days)+' 天':days>0?'还剩 '+days+' 天':'今天结款'
+ return days<0?'已逾期 '+(-days)+' 天':days>0?'还剩 '+days+' 天':'今天结款'
 }
 function settlementDate(c){
  if(!left(c))return '';
- const plans=[].concat(...linked(c.id,7).map(b=>installments(b).filter(r=>r.remaining)));
- const dates=plans.map(r=>r.d);
- if(c.due&&left(c)>sum(plans,'remaining'))dates.push(c.due);
+ const plans=[].concat(...[c,...linked(c.id,7)].map(b=>installments(b).filter(r=>r.remaining)));
+ const dates=plans.map(r=>r.d).filter(Boolean);
  return dates.sort()[0]||''
 }
 function settlementLine(c){
  if(!left(c))return '';
  const date=settlementDate(c);
- if(!date)return '<div class="settleLine">未设置约定结款日</div>';
- const hasPlan=linked(c.id,7).some(b=>installments(b).some(r=>r.remaining));
- return '<div class="settleLine">'+(hasPlan?'最早未结 · ':'')+'约定结款日 '+esc(date)+chip(settlementDays(date),date<=today()?'lateChip':'saleChip')+'</div>'
+ if(!date)return '<div class="settleLine">'+([c,...linked(c.id,7)].some(b=>installments(b).some(r=>r.remaining))?'已约定时间，具体日期待定':'暂无'+groupLabel(c)+'计划')+'</div>';
+ return '<div class="settleLine">最早未结 · 约定结款日 '+esc(date)+chip(settlementDays(date),date<=today()?'lateChip':'saleChip')+'</div>'
 }
 function dueRow({x,d,s,planId}){
  const c=x.t===7?get(x.contract):x.t===1?x:null,p=get(x.project),plan=get(planId);
- const expiry=s==='合同到期';
- const tags=chip(p?.name,'projectChip')+chip(c?companyShort(c):x.category)+chip(c?.name||x.name)+chip(plan?.name)+attachmentChip(c||x);
- return '<button class="row dueEntry" onclick="detail(\''+x.id+'\')"><span class="line"><span class="dueDate">'+esc(d)+(expiry?'':chip(settlementDays(d),d<=today()?'lateChip':'saleChip'))+'</span><b>'+esc(s)+'</b></span><span class="dealTags">'+tags+'</span></button>'
+
+ const tags=chip(p?.name,'projectChip')+chip(c?companyShort(c):x.category)+chip(c?.name||x.name)+chip(plan?.name)+chip(plan?.percent?plan.percent+'%':'')+attachmentChip(c||x);
+ return '<button class="row dueEntry" onclick="detail(\''+(planId||x.id)+'\')"><span class="line"><span class="dueDate">'+(d?esc(d)+chip(settlementDays(d),d<=today()?'lateChip':'saleChip'):esc(plan?.when))+'</span><b>'+esc(s)+'</b></span><span class="dealTags">'+tags+'</span></button>'
 }
 let homeRange={label:'全部时间',from:'',to:''};
 function periodOptions(){
@@ -199,26 +197,19 @@ function homeStats(range,selection=null){
  const out=all?sum(contracts('采购'))+sum(list(10)):sum(stats,'cost')+sum(stats,'extra');
  const ar=all?balance('销售'):sum(stats,'ar');
  const ap=all?balance('采购')+sum(list(10))-sum(list(10),'settled'):sum(stats,'ap')+sum(stats,'owing');
- const dates=projectDates().filter(r=>ids.has(r.x.project));
- // Use a contract's next payment date only for balances outside installment plans.
- for(const c of list(1).filter(x=>x.due)){
-  const links=linked(c.id,7);
-  function add(x,n,caption){if(n>0)dates.push({x,amount:n,d:c.due,s:'待'+groupLabel(c)+' '+yuan(n),caption})}
-  if(all){
-   const scheduled=links.reduce((v,b)=>v+sum(installments(b),'remaining'),0);
-   add(c,left(c)-scheduled)
-  }else for(const b of links)if(ids.has(b.project)){
-   add(b,b.amount-Math.max(used(b,3),sum(parts(b,9))),get(b.project).name+' · '+title(get(c.org))+' · '+c.name)
-  }
- }
- const now=today();dates.sort((a,b)=>a.d.localeCompare(b.d));
- return {income,out,profit:income-out,ar,ap,due:dates.filter(r=>r.d<=now),future:dates.filter(r=>r.d>now),empty:!all&&!projects.length}
+ const dates=paymentDates(all?null:ids),now=today();
+ return {income,out,profit:income-out,ar,ap,due:dates.filter(r=>r.d&&r.d<=now),future:dates.filter(r=>r.d>now),undated:dates.filter(r=>!r.d),empty:!all&&!projects.length}
+}
+function paymentDates(ids=null){
+ const dates=projectDates().filter(r=>!ids||ids.has(r.x.project));
+ if(!ids)for(const c of list(1))if(parts(c,9).length)dates.push(...planDates(c));
+ return dates.sort((a,b)=>(a.d||'9999-12-31').localeCompare(b.d||'9999-12-31'))
 }
 function home(){
  const h=homeStats(homeRange),{from,to,label}=homeRange;
  const period=label==='自定义'?(from||'不限')+' 至 '+(to||'不限'):label;
  const figure=(name,n,tag='b')=>'<div><small>'+name+'</small><'+tag+' style="font-size:min('+(tag==='b'?26:31)+'px,'+((tag==='b'?60:128)/yuan(n).length)+'vw)">'+yuan(n)+'</'+tag+'></div>';
- const group=(name,items)=>'<details class="dueGroup"><summary>'+name+'<span>'+items.length+' 笔</span>'+glyph('down')+'</summary>'+(items.map(dueRow).join('')||'<small>暂无'+name+'款项</small>')+'</details>';
+ const group=(name,items)=>'<details class="dueGroup"><summary>'+name+'<span>'+items.length+' 笔</span>'+glyph('down')+'</summary>'+(items.map(dueRow).join('')||'<small>暂无待办</small>')+'</details>';
  return '<header><div><div class="tag">SONGMO　/　单机版</div><h1>松墨账簿</h1></div><div class="line"><button aria-label="搜索" onclick="go({search:true})">'+icon(6)+'</button><button aria-label="设置" onclick="go({settings:true})">'+settingsIcon+'</button></div></header>'
  +gettingStarted()+'<button class="homeTime" onclick="rangeSheet()">'+glyph('date')+'立项日期<b>'+period+'</b>'+glyph('down')+'</button>'
  +'<section class="hero earnings ledgerHero"><div class="ledgerPair">'+figure('总收入',h.income)+figure('总支出',h.out)+'</div>'+figure('净利润',h.profit,'strong')
@@ -227,7 +218,7 @@ function home(){
  +backupReminder()
  +(h.empty?'<small class="noProjects">这段时间没有立项，点上方日期可调整范围</small>':'')
  +'<h2>业务台账</h2><div class="grid business">'+[6,4,1,5].map(i=>'<button class="tile" onclick="tab('+i+')">'+icon(i===6?10:i)+(i===4?'往来单位':kinds[i])+'</button>').join('')+'</div>'
- +'<h2>到期统计</h2><section class="dueBox">'+group('已到期未结',h.due)+group('未到期',h.future)+'</section>'
+ +'<h2>收付款提醒</h2><section class="dueBox">'+group('今天及逾期未结',h.due)+group('接下来',h.future)+(h.undated.length?group('待定日期',h.undated):'')+'</section>'
  +flowEntry()
  +'<button class="wide" onclick="go({backup:true})">备份与恢复</button>'+nav(0)
 }
@@ -247,17 +238,17 @@ function contractRow(c){
  const sale=c.side==='销售';
  let tags=chip(c.side,sale?'saleChip':'buyChip')+chip(companyShort(c))+attachmentChip(c)+chip(c.date||'未填签订日');
  if(page.sort==='due'){const date=settlementDate(c);if(date)tags+=chip('约定结款日 '+date)}
- if(page.sort==='end'&&c.end)tags+=chip('合同到期日 '+c.end);
  return dealLine(c.id,c.name,tags,yuan(c.amount),contractBalance(c),left(c)?'':'clearNote')
 }
 function contractHero(c){
  const sale=c.side==='销售',bill=sum(linked(c.id,5));
  const name='<div class="dealHeading">'+chip(sale?'销':'采',sale?'saleChip':'buyChip')+esc(c.name)+'</div>';
- const amounts=[[sale?'已收客户款':'已付供应商款',paid(c)],[sale?'已向客户开票':'已收供应商发票',bill],[sale?'尚未向客户开票':'尚未收到发票',c.amount-bill]];
- return focusCard(name,c.amount,amounts,sale?'客户回款与开票明细':'供应商付款与收票明细','<span class="rate">'+contractBalance(c)+'</span>',settlementLine(c))
+ const amounts=[[sale?'已收客户款':'已付供应商款',paid(c)],[sale?'已向客户开票':'已收供应商发票',bill]];
+ const invoiceBalance=bill===c.amount?(sale?'已全部开票':'已全部收票'):(sale?'待开票 ':'待收票 ')+yuan(c.amount-bill);
+ const balances='<div class="rate contractBalances"><span>'+contractBalance(c)+'</span><span>'+invoiceBalance+'</span></div>';
+ return focusCard(name,c.amount,amounts,sale?'客户回款与开票明细':'供应商付款与收票明细',balances,settlementLine(c))
 }
 function contractProjects(c,links){
- if(!links.length)return '';
  const rows=links.map(b=>{
   const p=get(b.project),income=projectStats(p).income;
   const percent=b.amount*100/c.amount;
@@ -268,21 +259,23 @@ function contractProjects(c,links){
   if(b.note||b.files.length)html+='<small>'+esc(b.note)+'</small>'+fileRows(b.files,false,b.id);
   return html+projectPayments(b)+'</div>'
  }).join('');
- return fold('关联项目 · '+links.length,'<div class="dealLegend">项目销售总额<span>下方为分摊金额及占本合同的比例</span></div>'+rows,'box dealGroup')+
-  fold(groupLabel(c)+'计划',links.map(contractPlan).join(''),'box')
+ const associated=links.length?fold('关联项目 · '+links.length,'<div class="dealLegend">项目销售总额<span>下方为分摊金额及占本合同的比例</span></div>'+rows,'box dealGroup'):'';
+ return associated
 }
 function detachProject(id){
  const b=get(id),p=get(b.project),c=get(b.contract);
- const plans=parts(b,9),payments=parts(b,8),records=[b,...plans,...payments];
+ const bound=new Set(linked(c.id,3).map(r=>r.plan).filter(Boolean));
+ const keep=parts(b,9).filter(r=>bound.has(r.id));
+ const plans=parts(b,9).filter(r=>!bound.has(r.id)),payments=parts(b,8),records=[b,...plans,...payments];
  const ids=new Set(records.map(x=>x.id)),effects=[];
  if(plans.length)effects.push(plans.length+' 期结款计划');
  if(payments.length)effects.push(payments.length+' 笔收付款分配');
  if(records.some(x=>x.note||x.files.length))effects.push('这些关联上的备注及附件');
  const body='从「'+p.name+'」解绑「'+c.name+'」，释放 '+yuan(b.amount)+'。'+
   (effects.length?'同时移除'+effects.join('、')+'。':'')+
-  '原合同、发票、收付款流水和其他项目不变。'+(c.side==='采购'?'供应商仍保留。':'');
+  (keep.length?'已有确认流水的计划保留在合同下。':'')+'原合同、发票、收付款流水和其他项目不变。'+(c.side==='采购'?'供应商仍保留。':'');
  ask('trash','解绑合同？',body,'确认解绑',()=>{
-  const next=data.filter(x=>!ids.has(x.id));
+  const next=data.filter(x=>!ids.has(x.id)).map(x=>keep.includes(x)?{...x,part:c.id}:x);
   // Older projects can derive the supplier solely from a purchase contract.
   if(c.side==='采购'&&!belongs(p,11).some(v=>v.org===c.org))next.push(vendorLink(p.id,c.org));
   commit(next);
@@ -411,7 +404,7 @@ function quickExpense(id,state){
   if(expenseKey(x.amount,draftState)!==expenseKey(x.amount,original))
    ask('leave','放弃本次编辑？','尚未保存的付款状态和金额将丢失。','放弃编辑',()=>{},()=>quickExpense(id,draftState))
  });
- const box=activePanel.layer;
+ const box=activePanel.layer;bindAmounts(box);
  $('saveFee').onclick=()=>{
   try{
    const settled=expensePaid(x.amount,readExpense(box));
@@ -431,8 +424,8 @@ function row(x,st){
  return '<button class="row" onclick="detail(\''+x.id+'\')"><div class="line"><div>'+esc(title(x))+'</div>'+(x.amount!=null?'<b class="money">'+yuan(x.amount)+'</b>':'›')+'</div><small>'+esc(sub)+(x.date?' · '+x.date:'')+(x.files.length?' · 含附件':'')+'</small></button>'
 }
 const segmentNames={6:['全部','进行中','待收','待付','已完结'],1:['全部','采购','销售'],4:['全部','供应商','客户'],5:['全部','进项发票','销项发票']};
-const sortNames={income:"销售额最高",profit:"毛利最高",recent:'最近编辑',old:'最早编辑',az:'名称升序',za:'名称降序',high:'金额从高到低',low:'金额从低到高',newdate:'日期从新到旧',olddate:'日期从旧到新',due:'约定结款日最近',end:'合同到期日最近',remaining:'未结金额最高',ar:'待收金额最高',ap:'待付金额最高',count:'合同数量最多',limit:'信用额度最高',no:'发票号码升序',company:'单位名称升序'};
-const sortKeys={1:['newdate','olddate','high','low','remaining','due','end','company','az','za'],4:['az','za','ar','ap','count','limit'],5:['newdate','olddate','high','low','company','no']};
+const sortNames={income:"销售额最高",profit:"毛利最高",recent:'最近编辑',old:'最早编辑',az:'名称升序',za:'名称降序',high:'金额从高到低',low:'金额从低到高',newdate:'日期从新到旧',olddate:'日期从旧到新',due:'约定结款日最近',remaining:'未结金额最高',ar:'待收金额最高',ap:'待付金额最高',count:'合同数量最多',limit:'信用额度最高',no:'发票号码升序',company:'单位名称升序'};
+const sortKeys={1:['newdate','olddate','high','low','remaining','due','company','az','za'],4:['az','za','ar','ap','count','limit'],5:['newdate','olddate','high','low','company','no']};
 const viewState={};
 function segment(t,i){
  page.filter=i;viewState[t]={filter:i,sort:page.sort};
@@ -478,7 +471,7 @@ function results(){
   if(key==='high'||key==='low')return (a.amount-b.amount)*(key==='high'?-1:1);
   if(key==='newdate')return (b.date||'').localeCompare(a.date||'');
   if(key==='due')return dueDates.get(a.id).localeCompare(dueDates.get(b.id));
-  if(['olddate','end'].includes(key)){let k=key==='olddate'?'date':key;return (a[k]||'9999-99-99').localeCompare(b[k]||'9999-99-99')}
+  if(key==='olddate'){let k='date';return (a[k]||'9999-99-99').localeCompare(b[k]||'9999-99-99')}
   return (value(b)||0)-(value(a)||0)
  });
  $('totals').textContent=hits.length+' 条'+(hits.length>1&&[1,5].includes(t)?'  ·  合计 '+yuan(sum(hits)):'');
@@ -523,6 +516,7 @@ function formSnapshot(){
   }
   return [key,value]
  });
+ if(page.form===9)values.push([!!$('planDone')?.checked,$('dateMode').hidden,$('amountMode').hidden,!$('dateMode').hidden&&$('planAlarm').checked]);
  if(page.form===10)values.push(['payment',expenseKey(draft.amount,readExpense($('editForm')))]);
  return JSON.stringify([values,files.map(f=>[f.id,f.name,f.type])])
 }
@@ -530,16 +524,21 @@ function details(x){
  if(x.t===4)return companyDetail(x);
  if(x.t===3)return paymentDetail(x);
  if(x.t===6)return projectDetail(x);
- let a=related(x).filter(a=>a.t!==2&&a.t<7),html=head(kinds[x.t]+'详情','<button class="soft" onclick="edit('+x.t+',page.id)">编辑</button>');
- if(x.t===1)html+=contractHero(x)+'<div class="actions"><button class="wide" onclick="edit(3,\'\',{contract:page.id})">＋ 登记'+(x.side==='销售'?'收款':'付款')+'</button><button class="wide" onclick="edit(5,\'\',{contract:page.id})">＋ 关联发票</button></div>';
- html+='<section class="card">'+fields[x.t].filter(([k])=>k!=='device'&&!(x.t===10&&expenseOnly(k))&&!(x.t===1&&['amount','side','name'].includes(k))).map(([k,l])=>{let v=x[k];if(v==null||v==='')return '';if(k==='part')return pair('所属合同',jump(get(v).contract,title(get(get(v).contract))));return pair(l,refs.includes(k)?'<button class="link" onclick="detail(\''+v+'\')">'+esc(title(get(v))==='未关联'?kinds[get(v).t]:title(get(v)))+' ›</button>':isMoney(k)?yuan(v):esc(v))}).join('');
+ let a=related(x).filter(a=>a.t!==2&&a.t<7),html=head((x.t===9?groupLabel(planContract(get(x.part)))+'预约':kinds[x.t])+'详情','<button class="soft" onclick="edit('+x.t+',page.id)">编辑</button>');
+ if(x.t===1)html+=contractHero(x)+'<div class="actions"><button class="wide" onclick="edit(5,\'\',{contract:page.id})">＋ 添加发票</button></div>';
+ html+='<section class="card">'+fields[x.t].filter(([k])=>k!=='device'&&!(x.t===10&&expenseOnly(k))&&!(x.t===1&&['amount','side','name'].includes(k))).map(([k,l])=>{let v=x[k];if(v==null||v==='')return '';if(k==='part'){const c=planContract(get(v));return pair('所属合同',jump(c.id,title(c)))}if(k==='percent')return pair(l,esc(v)+'%');return pair(l,refs.includes(k)?'<button class="link" onclick="detail(\''+v+'\')">'+esc(title(get(v))==='未关联'?kinds[get(v).t]:title(get(v)))+' ›</button>':isMoney(k)?yuan(v):esc(v))}).join('');
  if(x.t===2&&x.cost!=null&&x.price!=null)html+=pair('单台购销差价',yuan(x.price-x.cost));
- html+='</section>'+deadlines().map((e,i)=>e.x===x?'<button class="wide soft" onclick="cal('+i+')">'+(e.s==='合同到期'?'合同到期':'约定结款日')+' · 添加日历提醒</button>':'').join('');
+ html+='</section>';
+ if(x.t===9){const row=installments(get(x.part)).find(r=>r.x.id===x.id);html+='<section class="card">'+pair('预约状态',row.remaining?'待'+groupLabel(planContract(get(x.part)))+' '+yuan(row.remaining):'已结清')+'</section>'}
+ if(x.t===9)for(const r of list(3).filter(a=>a.plan===x.id))html+='<section class="card">'+jump(r.id,r.date+' · 已'+cashVerb(get(r.contract))+' '+yuan(r.amount))+'</section>';
+ if(x.t===9&&planBalance(x.id))html+='<button class="wide primary" onclick="finishPlan(page.id)">确认'+cashVerb(planContract(get(x.part)))+'</button>';
+ if(x.t===9&&x.date&&installments(get(x.part)).some(r=>r.x.id===x.id&&r.remaining))html+='<button class="wide soft" onclick="planReminder(page.id)">添加日历提醒</button>';
+ if(x.t===1)html+=contractPlan(x);
  if(x.files.length)html+='<h2>原件与附件</h2><section class="card">'+fileRows(x.files,false)+'</section>';
  if(x.t===1)html+=contractProjects(x,linked(x.id,7));
  if(x.t===10)html+='<section class="card">'+pair('付款状态',x.settled===x.amount?'已付清':'未付清')+(x.settled===x.amount?'':pair('剩余待付',yuan(x.amount-(x.settled||0))))+'<button class="soft wide" onclick="quickExpense(page.id)">修改付款状态</button></section>';
  if(x.t===1)html+=contractDocuments(x);
- else if(x.t!==5)for(const t of new Set(a.map(r=>r.t)))html+=fold('关联'+kinds[t],a.filter(r=>r.t===t).map(r=>row(r)).join(''),'box');
+ else if(x.t!==5&&x.t!==9)for(const t of new Set(a.map(r=>r.t)))html+=fold('关联'+kinds[t],a.filter(r=>r.t===t).map(r=>row(r)).join(''),'box');
  if(x.t===11)return html+(vendorHasContracts(x)?'<small>请先解绑该供应商在本项目的全部采购合同</small>':removeButton('解绑供应商'));
  return html+'<button class="danger wide" onclick="del()">删除'+kinds[x.t]+'</button>'
 }
@@ -555,7 +554,7 @@ function attachmentKind(t,contract){
   6:['其他附件','其他附件','可添加验收单、交付清单等项目资料'],
   7:['合同关联资料','合同关联资料','可添加本项目的采购明细或金额分摊说明'],
   8:['分配凭证','分配凭证','可添加收付款分配明细'],
-  9:['分期约定','分期凭证','可添加结款计划或书面约定'],
+  9:['预约附件','预约凭证','可添加结款计划或书面约定'],
   10:['杂费凭证','杂费凭证','可添加报销单、收据或费用发票'],
   11:['供应商资料','供应商资料','可添加报价单或供货清单']
  })[t]||['其他附件','其他附件','可添加相关资料']
@@ -564,19 +563,37 @@ function fileAction(t=page.form){
  const [title,action]=attachmentKind(t,$('f_contract')?.value);
  return action||title
 }
+function invoiceQuota(){
+ const box=$('invoiceQuota'),c=get($('f_contract').value);
+ if(!box)return;
+ box.classList.remove('past');
+ if(!c){box.textContent='选择合同后查看剩余开票或收票额度';return}
+ const available=c.amount-sum(linked(c.id,5).filter(r=>r.id!==draft.id));
+ const action=c.side==='销售'?'开票':'收票';
+ let info='合同总额 '+yuan(c.amount)+(available?' · 本次最多可'+action+' '+yuan(available):' · 已全部'+action);
+ const value=$('f_amount').value.trim();
+ if(value)try{
+  const rest=available-money(value);
+  info+=rest<0?' · 超出 '+yuan(-rest):rest?' · 填写后剩余 '+yuan(rest):' · 本次后全部'+action;
+  box.classList.toggle('past',rest<0)
+ }catch(e){/* The amount field reports malformed input. */}
+ box.textContent=info
+}
 function updateFileAction(){
  const [name,action]=attachmentKind(page.form,$('f_contract')?.value);
  $('fileHeading').textContent=name;
  $('addOriginal').textContent='＋ 添加'+(action||name)
 }
 function form(t){
- let html=head((draft.id?'编辑':'新增')+kinds[t])+(!draft.id&&typeof smartTypes!=='undefined'&&smartTypes.includes(t)?'<div class="smartActions"><button class="smartEntry" onclick="startSmart()">'+glyph('mic')+'语音或文字填写</button><button class="smartEntry" onclick="startSmart(true)">'+glyph('scan')+'导入识别</button></div>':'')+'<form id="editForm" onsubmit="save(event)">'+projectEditor(t);
+ const confirmCash=t===3&&draft.plan&&!draft.id?'确认'+cashVerb(get(draft.contract)):'';
+ let html=head(confirmCash||(draft.id?'编辑':'新增')+(t===9?groupLabel(planContract(get(draft.part)))+'预约':kinds[t]))+(!draft.id&&typeof smartTypes!=='undefined'&&smartTypes.includes(t)?'<div class="smartActions"><button class="smartEntry" onclick="startSmart()">'+glyph('mic')+'语音或文字填写</button><button class="smartEntry" onclick="startSmart(true)">'+glyph('scan')+'导入识别</button></div>':'')+'<form id="editForm" onsubmit="save(event)">'+projectEditor(t);
  for(let [k,l,ty=''] of fields[t]){if(k==='device')continue;
+  if(t===9&&k!=='note'&&k!=='name')continue;
   if(t===4&&['person','tel'].includes(k))continue;
   if(t===7&&k==='amount'&&get(draft.contract).side==='采购'){html+=allocationInput(draft);continue}
   if(t===10&&expenseOnly(k)){if(k==='settled')html+=expenseControls(expenseState(draft));continue}
   let value=draft[k]??'',req=ty.endsWith('!')||['org','contract'].includes(k),att=' id="f_'+k+'" '+(req?'required':'');
-  if(k==='org'&&t===11&&draft.id||k==='role'&&draft.nextVendor||['project','source','part'].includes(k)||k==='contract'&&(t===7||draft.fromPart)||k==='side'&&draft.fromProject||k==='org'&&draft.fromProject&&draft.org){
+  if(k==='org'&&t===11&&draft.id||k==='role'&&draft.nextVendor||['project','source','part'].includes(k)||k==='contract'&&(t===7||draft.plan)||k==='side'&&draft.fromProject||k==='org'&&draft.fromProject&&draft.org){
    html+='<input type="hidden" id="f_'+k+'" value="'+esc(value)+'">';
    if(k==='role'||k==='contract'&&t!==7||k==='org'||k==='project'||k==='part'&&t===9)html+='<small>'+l+' · '+esc(k==='part'?title(get(get(value).contract)):title(get(value)))+'</small>';
    continue
@@ -589,11 +606,80 @@ function form(t){
   else html+='<input '+att+' maxlength="300" '+(isMoney(k)?'inputmode="decimal" placeholder="0.00"':'type="'+(ty.startsWith('date')?'date':ty==='tel'?'tel':'text')+'"')+' value="'+esc(isMoney(k)&&value!==''?(value/100).toFixed(2):value)+'">';
  }
  const [fileTitle,action,hint]=attachmentKind(t,draft.contract);
- return html+'<h2 id="fileHeading">'+fileTitle+'</h2><section id="files">'+fileRows(files,true)+'</section><button id="addOriginal" class="wide soft" type="button" onclick="sourceMenu(false)">＋ 添加'+(action||fileTitle)+'</button><small>'+hint+'，每个文件最多 100 MB。</small><footer><button type="button" onclick="goBack()">取消</button><button class="primary">保存记录</button></footer></form>'
+ return html+'<h2 id="fileHeading">'+fileTitle+'</h2><section id="files">'+fileRows(files,true)+'</section><button id="addOriginal" class="wide soft" type="button" onclick="sourceMenu(false)">＋ 添加'+(action||fileTitle)+'</button><small>'+hint+'，每个文件最多 100 MB。</small><footer><button type="button" onclick="goBack()">取消</button><button class="primary">'+(confirmCash||'保存记录')+'</button></footer></form>'
 }
 function addFile(f){if(page.form){files.push(f);$('files').innerHTML=fileRows(files,true)}}
 function removeFile(i){files.splice(i,1);$('files').innerHTML=fileRows(files,true)}
-function money(v){if(!/^\d{1,10}(\.\d{1,2})?$/.test(v))throw Error('请填写有效金额，最多两位小数');let [a,b='']=v.split('.');return Number(a)*100+Number(b.padEnd(2,'0'))}
+// Group digits only for presentation. Accounting still uses integer cents.
+function plainAmount(value){
+ const text=value.trim().replace(/，/g,',');
+ if(text.includes(',')&&!/^\d{1,3}(,\d{3})+(\.\d*)?$/.test(text))throw Error('请核对金额中的千位分隔符');
+ return text.replace(/,/g,'')
+}
+function groupedAmount(raw){
+ const [integer,decimal]=raw.split('.');
+ return integer.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(decimal===undefined?'':'.'+decimal)
+}
+function amountReading(raw){
+ const [integer,fraction='']=raw.split('.'),whole=Number(integer);
+ const wan=Math.floor(whole/10000),rest=whole%10000;
+ const tail=groupedAmount(String(rest))+(Number(fraction)?'.'+fraction:'');
+ if(!wan)return tail+' 元 · 不足 1 万';
+ return groupedAmount(String(wan))+' 万'+(rest||Number(fraction)?' '+tail+' 元':'元')
+}
+function bindAmounts(container){
+ for(const input of container.querySelectorAll('input[inputmode="decimal"]')){
+  if(input.id!=='feeRemaining'&&!isMoney(input.id.slice(2)))continue;
+  if(input.dataset.currency)continue;
+  input.dataset.currency='yuan';
+  const hint=document.createElement('small');
+  hint.id='reading-'+input.id;hint.className='amountReading';hint.setAttribute('aria-live','polite');
+  input.setAttribute('aria-describedby',hint.id);const box=document.createElement('div');box.className='moneyBox';
+  input.before(box);box.append(input,hint);
+  let last='',composing=false;
+  function update(event){
+   if(composing||event?.isComposing)return;
+   const text=input.value,start=input.selectionStart,end=input.selectionEnd;
+   hint.classList.remove('invalid');
+   try{
+    // Commas from the last render may move while typing in the middle.
+    const edited=last.includes(',')&&event?.inputType&&!event.data?.match(/[,，]/)&&
+     (!['insertFromPaste','insertFromDrop','insertReplacementText'].includes(event.inputType)||/^\d+$/.test(event.data||''));
+    const raw=edited?text.replace(/,/g,''):plainAmount(text);
+    if(raw&&!/^\d{1,10}(\.\d{0,2})?$/.test(raw))throw Error('请输入金额，整数最多 10 位，小数最多 2 位');
+    const formatted=groupedAmount(raw);
+    if(formatted!==text){
+     const offset=pos=>{
+      let n=text.slice(0,pos).replace(/[,，\s]/g,'').length,i=0;
+      while(n&&i<formatted.length)if(formatted[i++]!==',')n--;
+      return i
+     };
+     input.value=formatted;
+     if(document.activeElement===input)input.setSelectionRange(offset(start),offset(end))
+    }
+    last=formatted;
+    hint.textContent=raw?amountReading(raw):'';
+    hint.hidden=!raw;
+    box.classList.toggle("inlineWan",Number(raw)>=10000&&hint.textContent.length<=7)
+   }catch(e){
+    box.classList.remove('inlineWan');hint.hidden=false;hint.classList.add('invalid');hint.textContent=e.message;
+    if(/[,，]/.test(event?.data||'')||event?.inputType==='insertFromPaste')last=''
+   }
+  }
+  input.addEventListener('beforeinput',event=>{
+   const pos=input.selectionStart;
+   if(pos!==input.selectionEnd||event.isComposing||input.value!==last)return;
+   if(event.inputType==='deleteContentBackward'&&input.value[pos-1]===',')input.setSelectionRange(pos-2,pos);
+   if(event.inputType==='deleteContentForward'&&input.value[pos]===',')input.setSelectionRange(pos,pos+2)
+  });
+  input.addEventListener('compositionstart',()=>composing=true);
+  input.addEventListener('compositionend',()=>{composing=false;update({inputType:'insertCompositionText'})});
+  input.addEventListener('input',update,true);
+  input.addEventListener('change',update);
+  update()
+ }
+}
+function money(v){v=plainAmount(v);if(!/^\d{1,10}(\.\d{1,2})?$/.test(v))throw Error('请填写有效金额，最多两位小数');let [a,b='']=v.split('.');return Number(a)*100+Number(b.padEnd(2,'0'))}
 function valid(a,legacy=false){
  const fail=m=>{throw Error(m||'备份格式不正确')},map=new Map(),sns=new Set(),invoices=new Set(),sums={};
  if(!Array.isArray(a))fail();
@@ -602,7 +688,9 @@ function valid(a,legacy=false){
   if(x.t===4&&'contacts' in x){
    if(!Array.isArray(x.contacts)||x.person!=null||x.tel!=null||x.contacts.some(c=>!c||typeof c!=='object'||Object.keys(c).length!==3||!['name','phone','tag'].every(k=>typeof c[k]==='string')))fail('请核对单位联系人');
   }
-  if(Object.keys(x).some(k=>!['id','t','files',...(x.t===4?['contacts']:[]),...fields[x.t].map(i=>i[0])].includes(k)))fail();
+  if(x.t===1&&['end','due'].some(k=>x[k]!=null&&typeof x[k]!=='string'))fail();
+  if(x.t===9&&'prior' in x&&(!Number.isSafeInteger(x.prior)||x.prior<0||x.prior>=1e12))fail();
+  if(Object.keys(x).some(k=>!['id','t','files',...(x.t===1?['end','due']:x.t===9?['prior']:x.t===3?['plan']:[]),...(x.t===4?['contacts']:[]),...fields[x.t].map(i=>i[0])].includes(k)))fail();
   for(let f of x.files)if(typeof f.name!=='string'||typeof f.type!=='string'||!/^[a-f0-9-]{36}$/.test(f.id))fail();
   for(let [k,l,ty=''] of fields[x.t]){
    let v=x[k];if(v==null||v===''){if(ty.endsWith('!')||ty.includes('/')||k==='org'||k==='contract')fail('请填写'+l);continue}
@@ -615,7 +703,7 @@ function valid(a,legacy=false){
  }
  for(let x of a){
   for(let k of refs)if(x[k]){
-   let c=map.get(x[k]);if(!c||!(k==='source'?[3,5].includes(c.t):c.t===({org:4,device:2,project:6,part:7}[k]||1)))fail('请先处理关联记录');
+   let c=map.get(x[k]);if(!c||!(x.t===9&&k==='part'&&c.t===1|| (k==='source'?[3,5].includes(c.t):c.t===({org:4,device:2,project:6,part:7}[k]||1))))fail('请先处理关联记录');
    if(k==='buy'&&c.side!=='采购'||k==='sell'&&c.side!=='销售')fail('设备关联合同方向不符')
   }
   if(x.t===3||x.t===5){
@@ -632,8 +720,12 @@ function save(e){
  try{
   let x={id:draft.id||uid(),t:draft.t,files};
   if(x.t===7&&$('allocationPreview')&&!previewAllocation())throw Error($('allocationPreview').textContent);
+  // Preserve hidden legacy expiry values when editing imported contracts.
+  if(x.t===1)for(const k of ['end','due'])if(draft[k]!=null)x[k]=draft[k];
+  if(x.t===9)readAppointment(x);
+  if(x.t===3&&draft.plan)x.plan=draft.plan;
   if(x.t===4)x.contacts=contactsOf(draft);
-  for(let [k] of fields[x.t]){if(k==='device'||x.t===10&&expenseOnly(k)||x.t===4&&['person','tel'].includes(k))continue;let v=$('f_'+k).value.trim();if(v!=='')x[k]=isMoney(k)?money(v):v}
+  for(let [k] of fields[x.t]){if(x.t===9&&!['name','note'].includes(k)||k==='device'||x.t===10&&expenseOnly(k)||x.t===4&&['person','tel'].includes(k))continue;let v=$('f_'+k).value.trim();if(v!=='')x[k]=isMoney(k)?money(v):v}
   if(x.t===1&&draft.fromProject){
    x.side=draft.side;
    x.org=x.side==='销售'?get(draft.fromProject).org:draft.org
@@ -644,6 +736,7 @@ function save(e){
   }
   if(draft.device&&x.contract===draft.contract)x.device=draft.device;
   if(draft.id&&x.t===1&&linked(x.id,3).length&&(x.side!==draft.side||x.org!==draft.org))throw Error('已登记收付款，不能更改往来单位或方向');
+  if(x.t===1&&draft.id&&parts(x,9).length&&(x.side!==draft.side||x.org!==draft.org))throw Error('已有收付款预约，不能更改往来单位或方向');
   if(x.t===1&&draft.id&&list(7).some(b=>b.contract===x.id)&&(x.side!==draft.side||x.org!==draft.org))throw Error('请先解除项目关联再更换单位或方向');
   if(!duplicateCheck(x))completeProjectSave(x)
  }catch(err){msg(err.message)}
@@ -652,13 +745,31 @@ function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2
 function del(){
  let id=page.id;
  if(get(id).t===11)return unbindVendor(id);
+ if(get(id).t===9&&list(3).some(r=>r.plan===id))return msg('请先核对并删除该计划下的实际收付款');
+ if(get(id).t===3&&get(id).plan){
+  return ask('trash','删除这笔收付款？','将移除这笔流水及对应的项目分配，重新计算本期未结金额。','确认删除',()=>{
+   commit(data.filter(r=>r.id!==id&&!(r.t===8&&r.source===id)));goBack(true)
+  })
+ }
  if(data.some(x=>x.t!==2&&refs.some(k=>x[k]===id)))return msg('请先解除关联的'+[...new Set(data.filter(x=>x.t!==2&&refs.some(k=>x[k]===id)).map(x=>kinds[x.t]))].join('、'));
  ask('trash','删除'+kinds[get(id).t]+'？','「'+title(get(id))+'」及其附件关联将被移除。请确认要删除这条记录。','确认删除',()=>{commit(data.filter(a=>a.id!==id).map(a=>{if(a.t!==2)return a;let c={...a};for(let k of ['buy','sell'])if(c[k]===id)delete c[k];return c}));stack=stack.filter(p=>p.id!==id);if(!goBack(true))tab(0)})
 }
-function backup(){return head('数据与备份')+'<section class="card"><b>本机 · '+data.length+' 条业务记录</b><div id="backupState">'+backupHint()+'</div><p>数据只保存在这部手机。卸载应用或清除存储会丢失记录，请先导出备份。</p>'+protectedBackup()+'<button class="soft wide" onclick="pick(2)">导出完整备份 · 单个 ZIP</button><small>包含所有记录、关联关系和原始附件。导出后自动核对文件，明文备份请妥善保管。</small><button class="soft wide" onclick="pick(3)">正式恢复 · ZIP 或加密备份</button><small>只选择自己导出的备份。核对记录数并确认后才会替换台账。</small>'+historyButton()+'</section><section class="card"><b>使用说明</b><p>先建单位，再建项目。项目可关联已有合同或新建合同。发票只关联合同，自动显示在合同关联的所有项目中。点击项目中的合同即可查看合同详情和约定分期。发票和实际收付款按合同登记，金额以人民币计算。</p><p>信用余额按信用额度减去销售未收款计算。提醒显示在首页，系统通知需在合同详情添加日历事件并保存提醒。</p><p>搜索按关键词匹配，助手按账本记录查询。附件移除后本地副本可能保留至清除应用数据，不随无关联记录备份。</p><small>松墨账簿 2.6.0 · 本机存储，云端提取可选。早期版本参考柒衡 ERP，详见开源说明。</small><button class="wide" onclick="go({license:true})">开源许可 · MIT 与第三方声明</button></section>'}
+function ledgerHelp(){return head('使用说明与许可')+'<section class="card"><b>如何记账</b><p>先建单位，再建项目。项目可关联已有合同或新建合同。发票只关联合同，自动显示在合同关联的所有项目中。点击项目中的合同即可查看合同详情和收付款预约。在合同计划中确认收付款，直接到账可新建已结清计划，金额以人民币计算。</p><p>信用余额按信用额度减去销售未收款计算。提醒显示在首页，具体日期可加入系统日历并保存提醒，时间说明只在账本中显示。</p><p>搜索按关键词匹配，助手按账本记录查询。附件移除后本地副本可能保留至清除应用数据，不随无关联记录备份。</p><small>松墨账簿 2.7.0 · 本机存储，云端提取可选。早期版本参考柒衡 ERP，详见开源说明。</small><button class="wide" onclick="go({license:true})">开源许可 · MIT 与第三方声明</button></section>'}
+function backup(){
+ return head('数据与备份')+
+ '<section class="card copyCard"><div id="backupState">'+backupHint()+'</div>'+
+ '<button class="wide primary" onclick="chooseBackup()">'+glyph('backup')+'备份账本</button>'+
+ '<small>将全部记录和关联附件保存为一个文件。</small></section>'+
+ '<h2>备份文件</h2><section class="card prefs">'+
+ (Phone.tryBackup?preference('scan','预览备份','查看记录和附件，不改动当前账本','busy(true);Phone.tryBackup()'):'')+
+ preference('restore','从备份恢复','选择文件，确认后替换当前账本','pick(3)')+'</section>'+
+ (Phone.versions?'<h2>误删或改错了？</h2><section class="card prefs">'+
+ preference('clock','找回之前的记录','按保存时间查看本机最近 12 个版本','openHistory()')+'</section>':'')+
+ '<p class="hint">卸载应用或清除存储会丢失本机数据。请把备份另存一份到电脑或其他安全位置。</p>'
+}
 function pick(n){
  const start=()=>{busy(true);Phone.pick(n)};
- if(n===2)ask('backup','导出完整备份','所有记录和原始附件将打包为一个未加密的 ZIP 文件。请选择安全的保存位置。','选择位置',start);
+ if(n===2)ask('backup','保存不加密的备份？','所有记录和原始附件将打包为一个未加密的 ZIP 文件。请选择安全的保存位置。','选择位置',start);
  else start()
 }
 function restoreReady(){
@@ -671,9 +782,18 @@ function restoreReady(){
 function render(){
  if(flowObserver){flowObserver.disconnect();flowObserver=null}
  let p=page;
- root.innerHTML=p.agent?agentPage():p.settings?settingsPage():p.flow?flowPage():p.license?head('开源许可')+'<pre>'+esc(Phone.license())+'</pre>':p.form?form(p.form):p.id?details(get(p.id)):p.backup?backup():p.due?head('到期提醒')+ (deadlines().map(dueRow).join('')||'<div class="empty">暂无到期事项</div>'):p.t===0?home():listing(p.t);
+ root.innerHTML=p.agent?agentPage():p.settings?settingsPage():p.ledgerHelp?ledgerHelp():p.flow?flowPage():p.license?head('开源许可')+'<pre>'+esc(Phone.license())+'</pre>':p.form?form(p.form):p.id?details(get(p.id)):p.backup?backup():p.due?head('收付款提醒')+ (deadlines().map(dueRow).join('')||'<div class="empty">暂无收付款提醒</div>'):p.t===0?home():listing(p.t);
  if(p.flow)mountFlow();
  enhanceForm();
+ if(p.form)bindAmounts($('editForm'));
+ if(p.form===9)previewAppointment();
+ if(p.form===5){
+  const el=$('f_amount');
+  el.insertAdjacentHTML('beforebegin','<div id="invoiceQuota" class="quota" aria-live="polite"></div>');
+  el.addEventListener('input',invoiceQuota);
+  $('f_contract').addEventListener('change',invoiceQuota);
+  invoiceQuota()
+ }
  if(p.form){p.initial=formSnapshot();if(p.form===7)previewAllocation()}
  if(p.openGroups)root.querySelectorAll('details>summary').forEach(el=>{if(p.openGroups.includes(el.textContent))el.parentElement.open=true});
  if($('q')){

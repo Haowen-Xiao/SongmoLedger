@@ -1,0 +1,83 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require('jsdom');
+const org='customer01',id='contract01',project='project01',part='contractpart1';
+const rows=[
+ {t:4,id:org,name:'客户',role:'客户及供应商',files:[]},
+ {t:6,id:project,org,name:'工程',phase:'进行中',date:'2026-01-20',files:[]},
+ {t:1,id,org,name:'测试合同',side:'销售',amount:100001,end:'2021-05-01',due:'2030-02-01',files:[]}
+];
+let db=JSON.stringify(rows),calls=[];
+const w=new JSDOM(fs.readFileSync('build/static/index.html','utf8'),{runScripts:'dangerously',beforeParse(w){
+ w.scrollTo=()=>{};w.Phone={load:()=>db,save:s=>{db=s;return true},remind:(...a)=>calls.push(a)}
+}}).window;
+const d=w.document,q=s=>d.querySelector(s),click=s=>q(s).click(),save=()=>click('footer .primary');
+w.detail(id);assert(!d.body.textContent.includes('合同到期'));assert.equal(w.deadlines().length,0);assert(q('.permanentPlan'));
+w.edit(1,id);assert(!q('#f_end')&&!q('#f_due'));save();assert.equal(w.get(id).end,'2021-05-01');
+click('.entryTitle button');click('#editForm .apptToggle button+button');
+q('#f_when').value='交付后 7 天';click('#dateOther + .apptToggle button+button');
+q('#f_percent').value='101';save();assert.equal(w.list(9).length,0);
+q('#f_percent').value='50';save();
+const first=w.list(9)[0];assert.equal(first.amount,50001);assert.equal(first.basis,100001);assert(!first.date);
+assert.equal(w.homeStats({}).undated.length,1);assert.equal(w.deadlines().length,0);
+click('.entryTitle button');q('#f_date').value='2020-03-01';save();
+assert.equal(w.deadlines().length,1);assert.equal(w.deadlines()[0].amount,50000);
+assert.equal(q('.planWhen').textContent.startsWith('2020-03-01'),true);
+assert.equal(d.querySelectorAll('.planrow').length,2);
+assert.match(q('.planMoney').textContent,/已收 ¥0/);
+click('.calAdd');assert.equal(calls[0][1],'2020-03-01');
+assert.equal(d.querySelectorAll('.actions button').length,1);assert.match(q('.actions').textContent,/添加发票/);
+assert(!q('.addPlan'));click('.finishPlan');q('#f_amount').value='200';save();
+assert.match(q('.planMoney').textContent,/预约 ¥500已收 ¥200/);assert.equal(w.deadlines()[0].amount,30000);assert.equal(w.homeStats({}).undated[0].amount,50001);
+w.edit(7,'',{contract:id,project,amount:100001});save();
+assert.equal(w.get(w.get(first.id).part).project,project);
+assert.equal(w.homeStats({from:'2026-01-01'}).due[0].amount,30000);
+w.detail(first.id);w.edit(9,first.id);w.goBack();assert(!q('.veil'));
+w.edit(9,first.id);click('.apptToggle button');q('#f_date').value='2031-02-01';save();
+assert.equal(w.homeStats({}).undated.length,0);assert.equal(w.deadlines().length,2);
+w.goBack();d.querySelectorAll('.finishPlan')[1].click();save();assert.equal(w.deadlines()[0].amount,30000);click('.finishPlan');save();assert.equal(w.deadlines().length,0);
+assert.equal(JSON.stringify(w.readLedger(JSON.parse(db))),db);
+assert.equal(w.percentAmount(3500000,'30'),1050000);
+const shared={...rows[2],side:'采购',amount:5000000,due:''};
+const link={id:part,t:7,project,contract:id,amount:3500000,files:[]};
+const payment={id:'payment01',t:3,contract:id,amount:4200000,date:'2026-03-01',files:[]};
+w.commit([rows[0],rows[1],shared,link]);w.tab(1);w.detail(id);
+click('.entryTitle button');click('[data-scope="0"]');click('.apptToggle button+button');q('#f_when').value='验收后';
+click('#dateOther + .apptToggle button+button');q('#f_percent').value='30';save();
+assert.equal(w.list(9)[0].amount,1050000);assert.equal(w.list(9)[0].basis,3500000);
+assert.equal(w.deadlines().length,0);assert.equal(w.homeStats({}).undated.length,1);
+w.flowModel(JSON.parse(db),{});
+w.commit([payment,...JSON.parse(db)]);assert.equal(w.homeStats({}).undated[0].amount,800000);
+assert.equal(w.projectStats(w.get(project)).sent,0);
+click('.finishPlan');assert.equal(q('#f_contract').value,id);w.goBack();
+const direct={...payment,amount:3000000};
+w.commit([rows[0],{...shared,amount:10000000},direct]);
+w.tab(1);w.detail(id);assert.match(q('.permanentPlan').textContent,/70,000/);
+click('.entryTitle button');assert.match(q('.planQuota').textContent,/100,000.*70,000/);
+q('#f_amount').value='20000';q('#f_date').value='2030-05-20';click('#planAlarm');save();
+assert.equal(calls.at(-1)[1],'2030-05-20');assert.equal(w.deadlines()[0].amount,2000000);
+assert.equal(w.appointmentLimit(w.get(id)),5000000);
+click('.finishPlan');q('#f_amount').value='10000';save();
+assert.equal(w.deadlines()[0].amount,1000000);assert.equal(w.appointmentLimit(w.get(id)),5000000);
+w.edit(5,'',{contract:id});assert.match(q('#invoiceQuota').textContent,/最多可收票 ¥100,000/);
+q('#f_amount').value='30000';q('#f_amount').dispatchEvent(new w.Event('input'));
+assert.match(q('#invoiceQuota').textContent,/剩余 ¥70,000/);q('#f_name').value='INV-01';save();
+w.edit(5,w.list(5)[0].id);assert.match(q('#invoiceQuota').textContent,/最多可收票 ¥100,000/);w.goBack();
+w.edit(5);click('#open_f_contract');click('#choices button');assert.match(q('#invoiceQuota').textContent,/最多可收票 ¥70,000/);
+q('#f_amount').value='70000.01';q('#f_amount').dispatchEvent(new w.Event('input'));assert.match(q('#invoiceQuota').textContent,/超出 ¥0.01/);
+w.commit([rows[0],rows[1],shared,link]);w.tab(1);w.detail(id);
+assert.match(q('.permanentPlan').textContent,/暂时没有任何计划/);
+click('.addPlan');click('[data-scope="0"]');click('#planDone');save();
+assert.equal(w.list(3)[0].plan,w.list(9)[0].id);assert.equal(w.list(8).length,1);
+assert.equal(w.projectStats(w.get(project)).sent,3500000);
+const paidId=w.list(3)[0].id;
+w.edit(3,paidId);q('#f_amount').value='30000';save();
+assert.equal(w.list(8)[0].amount,3000000);assert.equal(w.planBalance(w.get(paidId).plan),500000);
+click('.finishPlan');q('#f_amount').value='5000.01';const prior=db;save();assert.equal(db,prior);
+q('#f_amount').value='5000';save();assert.equal(w.projectStats(w.get(project)).sent,3500000);
+assert.equal(w.planBalance(w.get(paidId).plan),0);
+assert.equal(w.deadlines().length,0);assert.match(q('.planWhen').textContent,/已结清/);
+click('.addPlan');click('#planDone');save();assert(!q('.addPlan'));assert(!q('.finishPlan'));
+assert.equal(JSON.stringify(w.readLedger(JSON.parse(db))),db);
+const bad=JSON.parse(db);bad.find(r=>r.t===3).plan='invalid01';assert.throws(()=>w.valid(bad));
+w.detail(w.list(3)[0].id);w.del();click('#accept');w.detail(id);assert(q('.finishPlan'));assert(!q('.addPlan'));
+console.log('PASS legacy expiry hidden, appointments, calendar, partial/full settlement, binding, restore');
+w.close()

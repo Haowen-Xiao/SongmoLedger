@@ -9,7 +9,11 @@ w.Phone.finishRestore=ok=>{if(ok)db=snapshot;return true};
 const o=add(4,{name:'客户甲',limit:60000}),s=add(4,{name:'供应商乙',role:'供应商'}),dual=add(4,{name:'华南',role:'客户及供应商'});
 const v=id=>current().find(x=>x.id===id);
 let c=add(1,{name:'信息化改造合同',org:o,amount:100000}),b=add(1,{name:'设备采购',org:s,side:'采购',amount:50000}),b2=add(1,{name:'技术服务采购',org:dual,side:'采购',amount:10000});
-const pay=add(3,{contract:b,amount:30000}),input=add(5,{contract:b,name:'INV-001',amount:45000}),out=add(5,{contract:c,name:'INV-002',amount:100000}),receipt=add(3,{contract:c,amount:50000});
+// Legacy payments predate appointments and can be split between projects.
+function legacyPayment({contract,amount}){
+ const id=w.uid();w.commit([{id,t:3,contract,amount:amount*100,date:'2026-01-01',files:[]},...current()]);return id
+}
+const pay=legacyPayment({contract:b,amount:30000}),input=add(5,{contract:b,name:'INV-001',amount:45000}),out=add(5,{contract:c,name:'INV-002',amount:100000}),receipt=legacyPayment({contract:c,amount:50000});
 w.tab(6);let p=add(6,{name:'机房改造一期',org:o,code:'P-101',date:'2024-01-01'});assert.equal(doc.querySelector('.subnav .active').textContent,'汇总');w.tab(6);let p2=add(6,{name:'二期',org:o,date:'2024-01-02'});
 function create(t,pre,values={},negative=false){
  w.edit(t,'',pre);for(let k in values)$('f_'+k).value=values[k];
@@ -34,14 +38,14 @@ $('newDeal').click();assert.equal($('f_side').value,'采购');assert.equal($('f_
 w.attach(v(p),'采购',s);doc.querySelector('[data-deal="'+b+'"]').click();
 $('f_amount').value='35000';w.previewAllocation();assert.match($('allocationPreview').textContent,/15,000/);$('useAll').click();
 
-assert.equal($('f_amount').value,'50000.00');$('f_amount').value='35000';doc.querySelector('footer .primary').click();
+assert.equal($('f_amount').value,'50,000.00');$('f_amount').value='35000';doc.querySelector('footer .primary').click();
 const b1=current()[0].id;assert.equal(v(b1).amount,3500000);assert.match(text(),/项目详情/);
 doc.querySelector('.linkcard').click();assert.match(text(),/合同详情/);assert.match(text(),/设备采购/);
-doc.querySelector('.linkActions .soft').click();assert.equal($('f_amount').value,'35000.00');w.goBack();w.goBack();
+doc.querySelector('.linkActions .soft').click();assert.equal($('f_amount').value,'35,000.00');w.goBack();w.goBack();
 assert.equal(doc.querySelector('.subnav .active').textContent,'供应商');
 w.tab(6);w.detail(p2);w.sectionTo(1);w.addVendor();doc.querySelector('[data-vendor="'+s+'"]').click();
 w.attach(v(p2),'采购',s);assert.match($('deals').textContent,/剩余可分配 ¥15,000/);doc.querySelector('[data-deal]').click();
-assert.equal($('f_amount').value,'15000.00');assert.match($('useAll').textContent,/用完/);
+assert.equal($('f_amount').value,'15,000.00');assert.match($('useAll').textContent,/用完/);
 $('f_amount').value='15000.01';doc.querySelector('footer .primary').click();assert.match($('allocationPreview').textContent,/不超过/);w.goBack(true);
 console.log('PASS supplier binding, scoped purchases, whole/partial allocation, preview, overspend guard');
 const b3=create(7,{project:p2,contract:b,amount:1500000});
@@ -62,8 +66,11 @@ w.tab(5);$('q').value='二期';w.results();assert.equal(doc.querySelectorAll('#r
 w.detail(b1);assert.match(text(),/关联进项发票/);assert.doesNotMatch(text(),/已分配发票/);
 
 create(8,{part:b1,source:pay,amount:2000000});create(8,{part:b3,source:pay,amount:1000000});
-create(9,{part:b1},{date:'2026-01-01',amount:10000,name:'首款'});create(9,{part:b1},{date:'2026-03-01',amount:25000,name:'尾款'});create(9,{part:b1},{date:'2026-03-01',amount:1},true);
-create(9,{part:sales},{date:'2026-03-01',amount:100000});
+// Existing ledger plans from before the direct-payment baseline was introduced.
+w.commit([...current(),{id:'planold01',t:9,part:b1,date:'2026-01-01',amount:1000000,name:'首款',files:[]},
+ {id:'planold02',t:9,part:b1,date:'2026-03-01',amount:2500000,name:'尾款',files:[]},
+ {id:'planold03',t:9,part:sales,date:'2026-03-01',amount:10000000,files:[]}]);
+create(9,{part:b1},{date:'2026-03-01',amount:1},true);
 create(7,{project:p,contract:b2,amount:1000000});
 w.edit(10,'',{project:p});assert.ok(!$('f_due')&&!$('f_paidOn')&&!$('f_settled'));
 $('f_name').value='交通报销';$('f_amount').value='5000';$('feeRemaining').value='3000';doc.querySelector('footer .primary').click();
@@ -71,7 +78,7 @@ const fee=current()[0].id;assert.equal(v(fee).settled,200000);assert.ok(!v(fee).
 w.tab(6);w.detail(p);w.sectionTo(2);
 const quick=()=>doc.querySelector('.feeQuick').click();
 quick();$('feeRemaining').value='6000';$('saveFee').click();assert.match($('feeError').textContent,/不能超过/);
-w.goBack();assert.ok($('accept'));w.goBack();assert.equal($('feeRemaining').value,'6000');
+w.goBack();assert.ok($('accept'));w.goBack();assert.equal($('feeRemaining').value,'6,000');
 doc.querySelectorAll('.feeToggle button')[1].click();$('saveFee').click();assert.equal(v(fee).settled,500000);assert.equal(w.projectStats(v(p)).owing,0);
 assert.match(doc.querySelector('.feeQuick').textContent,/已付清/);
 quick();doc.querySelector('.feeToggle button').click();$('feeRemaining').value='3000';$('saveFee').click();assert.equal(v(fee).settled,200000);
@@ -99,7 +106,7 @@ w.tab(0);assert.equal(doc.querySelector('.earnings strong').textContent,'¥35,00
 w.tab(1);
 assert.match(text(),/待付款 ¥20,000/);assert.match(text(),/待回款 ¥50,000/);
 w.detail(b);
-assert.match(doc.querySelector('.settleLine').textContent,/最早未结 · 约定结款日 2026-03-01/);assert.match(text(),/已付供应商款/);assert.match(text(),/尚未收到发票/);
+assert.match(doc.querySelector('.settleLine').textContent,/最早未结 · 约定结款日 2026-03-01/);assert.match(text(),/已付供应商款/);assert.match(doc.querySelector('.contractBalances').lastElementChild.textContent,/待收票 ¥/);
 assert.doesNotMatch(text(),/关联记录|已结算|未收票/);
 assert.match(text(),/关联进项发票/);assert.match(text(),/关联供应商付款/);
 const group=doc.querySelector('.dealGroup');
@@ -140,7 +147,7 @@ assert.match($('rangeHint').textContent,/不能早于/);w.hidePanel();
 snapshot=db;w.commit([]);w.restoreReady();$('accept').click();assert.equal(db,snapshot);assert.equal(w.projectStats(v(p)).profit,5000000);
 w.tab(6);w.edit(3,receipt);$('f_amount').value=75000;doc.querySelector('footer .primary').click();assert.equal(w.projectStats(v(p)).ar,2500000);
 w.edit(6,p);$('f_phase').value='已完结';doc.querySelector('footer .primary').click();w.tab(6);w.segment(6,4);assert.match(text(),/待回款 25,000|待回款 ¥25,000/);
-w.detail(b1);w.addSource(3,b1);$('f_amount').value=5000;doc.querySelector('footer .primary').click();assert.equal(w.projectStats(v(p)).ap,2000000);
+w.detail(b1);w.finishPlan('planold02');$('f_amount').value=5000;doc.querySelector('footer .primary').click();assert.equal(w.projectStats(v(p)).ap,2000000);
 w.detachProject(b1);w.goBack();assert.ok(v(b1));w.detachProject(b1);$('accept').click();assert.ok(!v(b1));assert.ok(v(b)&&v(pay)&&v(input));assert.equal(w.projectStats(v(p2)).ap,500000);
 db=snapshot;w.restoreReady();$('accept').click();assert.equal(w.projectStats(v(p)).ap,2500000);
 const moreDeal=add(1,{name:'第二份采购',org:s,side:'采购',amount:1500});
@@ -174,7 +181,7 @@ w.tab(5);w.detail(input);w.del();$('accept').click();assert.ok(!v(input)&&v(b1)&
 w.tab(6);w.detail(p);w.sectionTo(1);w.addVendor();$('newVendor').click();$('f_name').value='新增供应商';doc.querySelector('footer .primary').click();assert.match(text(),/新增供应商/);assert.equal(current()[0].role,'供应商');assert.ok(w.projectStats(v(p)).vendors.has(current()[0].id));
 const fresh=current()[0].id;
 w.attach(v(p),'采购',fresh);$('newDeal').click();$('f_name').value='新采购';$('f_amount').value='3456.78';doc.querySelector('footer .primary').click();
-assert.match(text(),/本项目分摊金额/);assert.equal($('f_amount').value,'3456.78');assert.match($('useAll').textContent,/全额计入/);
+assert.match(text(),/本项目分摊金额/);assert.equal($('f_amount').value,'3,456.78');assert.match($('useAll').textContent,/全额计入/);
 $('f_amount').value='123.45';$('useAll').click();doc.querySelector('footer .primary').click();
 const whole=current()[0];assert.equal(whole.t,7);assert.equal(whole.amount,345678);assert.equal(v(whole.contract).org,fresh);
 w.attach(v(p2),'采购',s);assert.equal(doc.querySelectorAll('[data-deal]').length,0);assert.match($('deals').textContent,/本项目已绑定/);w.goBack();

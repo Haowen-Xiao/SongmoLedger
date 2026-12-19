@@ -13,7 +13,14 @@ function projectCheck(a,map,fail,legacy){
  const uniques=new Set(),buckets=new Map();
  function unique(key){if(uniques.has(key))fail('已有关联，请在原记录中修改金额');uniques.add(key)}
  function cap(key,v,limit,msg){let n=(buckets.get(key)||0)+v;if(n>limit)fail(msg+'，最多还可分配 '+yuan(limit-(n-v)));buckets.set(key,n)}
+ const splits=new Map(a.filter(x=>x.t===8).map(x=>[x.source,x]));
  for(const x of a){
+  if(x.t===3&&'plan' in x){
+   const plan=map.get(x.plan),b=map.get(plan?.part),split=splits.get(x.id);
+   if(plan?.t!==9||!b||(b.t===1?b.id:b.contract)!==x.contract)fail('收付款与计划所属合同不符');
+   if(b.t===7?split?.part!==b.id||split.amount!==x.amount:split)fail('收付款分配须与计划一致');
+   cap('paid:'+plan.id,x.amount,plan.amount,'已收付款超过计划金额')
+  }
   if(x.t<6)continue;
   for(let [k,,ty=''] of fields[x.t])if(ty.startsWith('date')&&x[k]&&(!Number.isFinite(Date.parse(x[k]))||new Date(x[k]).toISOString().slice(0,10)!==x[k]))fail('请核对日期');
   if(x.t===6){
@@ -39,7 +46,13 @@ function projectCheck(a,map,fail,legacy){
    cap('source:'+s.id,x.amount,s.amount,'单据分配超额');
    cap('link:'+b.id+':'+s.t,x.amount,b.amount,'超过本项目合同份额')
   }
-  if(x.t===9)cap('plan:'+x.part,x.amount,map.get(x.part).amount,'计划总额超过本项目份额');
+  if(x.t===9){
+   if(!!x.date===!!x.when?.trim())fail('请指定预约日期或时间说明');
+   if(x.percent||x.basis){if(!x.percent||!x.basis||percentAmount(x.basis,x.percent)!==x.amount)fail('预约比例与金额不符')}
+   const b=map.get(x.part);
+   if(b.t===1)cap('contract:'+b.id,x.amount,b.amount,'合同未分配部分已有预约，请先调整预约或分摊金额');
+   else cap('plan:'+x.part,x.amount,b.amount,'预约总额超过本项目份额')
+  }
   if(x.t===10){
    if((x.settled||0)>x.amount)fail('已付不能超过该笔费用');
 
@@ -54,22 +67,145 @@ function projectStats(p){
  const vendors=new Set([...buys.map(b=>get(b.contract).org),...belongs(p,11).map(x=>x.org)]);
  return {p,links,expenses,sales,buys,income,cost,extra,profit,got,sent,otherPaid,ar,ap,owing,vendors,rate:income?(100*profit/income).toFixed(2)+'%':'—'}
 }
-function installments(b){
- let money=used(b,3);
- return parts(b,9).sort((x,y)=>x.date.localeCompare(y.date)||x.id.localeCompare(y.id)).map(x=>{
-  const applied=Math.min(money,x.amount);money-=applied;return {x,d:x.date,remaining:x.amount-applied}
+function planContract(b){return b.t===1?b:get(b.contract)}
+function planBase(b){return b.t===1?available(b):b.amount}
+function planCompare(x,y){
+ return (x.date||'9999-12-31').localeCompare(y.date||'9999-12-31')||x.id.localeCompare(y.id)
+}
+// Cache only the derived reminder balances. Never change project cash allocations.
+// A direct payment made before an appointment is not a payment on that appointment.
+function planTotals(rows){
+ const totals=new Map();
+ for(const r of rows)if(r.t===3&&r.plan)totals.set(r.plan,(totals.get(r.plan)||0)+r.amount);
+ return totals
+}
+function applyPlanPayments(plans,paidAmount,directed=new Map()){
+ for(const x of plans)paidAmount-=directed.get(x.id)||0;
+ const credit=paidAmount?[{start:0,end:paidAmount}]:[];
+ return plans.sort(planCompare).map(x=>{
+  let remaining=x.amount-(directed.get(x.id)||0);
+  for(let i=0;i<credit.length&&remaining;i++){
+   const range=credit[i],from=Math.max(range.start,x.prior||0);
+   if(from>=range.end)continue;
+   const take=Math.min(remaining,range.end-from);
+   remaining-=take;
+   if(from>range.start)credit.splice(i++,0,{start:range.start,end:from});
+   range.start=from+take;
+   if(range.start===range.end)credit.splice(i--,1)
+  }
+  return {x,d:x.date||'',remaining}
  })
 }
-function projectDates(){
- let ds=[];
- for(let b of list(7)){
-  const c=get(b.contract),p=get(b.project);
-  for(let r of installments(b))if(r.remaining)ds.push({x:b,amount:r.remaining,planId:r.x.id,d:r.d,s:'待'+groupLabel(c)+' '+yuan(r.remaining),caption:p.name+' · '+title(get(c.org))+' · '+c.name+(r.x.name?' · '+r.x.name:'')})
+function scopePaid(b){
+ return b.t===7?used(b,3):Math.min(available(b),paid(b)-linked(b.id,7).reduce((v,r)=>v+used(r,3),0))
+}
+function appointmentLimit(b,x=null){
+ const c=planContract(b),scopes=[c,...linked(c.id,7)];
+ const outstanding=scopes.reduce((v,r)=>v+sum(installments(r),'remaining'),0);
+ const global=left(c)-outstanding,local=planBase(b)-scopePaid(b)-sum(installments(b),'remaining');
+ return Math.max(0,Math.min(local,global,planBase(b)-sum(parts(b,9))))+(x?.id?x.amount:0)
+}
+let planLedger,planBalances;
+function installments(b){
+ if(planLedger!==data){planLedger=data;planBalances=new Map()}
+ if(planBalances.has(b.id))return planBalances.get(b.id);
+ const c=planContract(b),links=linked(c.id,7),pending=[],directed=planTotals(linked(c.id,3));
+ let assigned=0;
+ for(const scope of [...links,c]){
+  let credit=scope===c?Math.min(available(c),paid(c)-assigned):used(scope,3);
+  assigned+=credit;
+  const rows=applyPlanPayments(parts(scope,9),credit,directed);
+  for(const row of rows)if(row.remaining)pending.push(row);
+  planBalances.set(scope.id,rows)
  }
+ // Unallocated payments can leave more scheduled than the contract still owes.
+ // Cap reminders at the actual outstanding amount, earliest appointments first.
+ let excess=sum(pending,'remaining')-left(c);
+ if(excess>0)for(const r of pending.sort((a,b)=>planCompare(a.x,b.x))){
+  const offset=Math.min(excess,r.remaining);
+  r.remaining-=offset;r.estimated=offset;excess-=offset;
+  if(!excess)break
+ }
+ return planBalances.get(b.id)
+}
+function planDates(b){
+ const c=planContract(b),p=get(b.project);
+ if(!left(c))return [];
+ return installments(b).filter(r=>r.remaining).map(r=>({x:b,amount:r.remaining,planId:r.x.id,d:r.d,
+  s:'待'+groupLabel(c)+' '+yuan(r.remaining),caption:[p?.name,title(get(c.org)),c.name,r.x.name].filter(Boolean).join(' · ')}))
+}
+function projectDates(){
+ const ds=[];
+ for(const b of list(7))if(parts(b,9).length)ds.push(...planDates(b));
  return ds
 }
+function percentAmount(base,text){
+ if(!/^\d{1,3}(\.\d{1,2})?$/.test(text)||money(text)>10000||!money(text))throw Error('比例需大于 0 且不超过 100%，最多两位小数');
+ const rate=money(text);
+ return Math.floor(base/10000)*rate+Math.round((base%10000)*rate/10000)
+}
+function legacyPaid(b){
+ return Math.max(0,scopePaid(b)-sum(linked(planContract(b).id,3).filter(r=>r.plan&&get(r.plan).part===b.id)))
+}
+function cashVerb(c){return c.side==='销售'?'收款':'付款'}
+function toggleDone(done){
+ const date=$('dateMode'),buttons=date.previousElementSibling;
+ buttons.hidden=done;
+ date.hidden=!done&&buttons.lastElementChild.getAttribute('aria-pressed')==='true';
+ $('dateOther').hidden=done||!date.hidden;
+ date.querySelector('label').textContent=done?'实际'+cashVerb(planContract(get(draft.part)))+'日期 *':'预约日期 *';
+ $('planAlarm').parentElement.hidden=done;
+ const input=$('f_date');
+ if(done){input.dataset.booked=input.value;input.value=today()}else input.value=input.dataset.booked;
+ $('editForm').querySelector('footer .primary').textContent=done?'保存并结清':'保存记录'
+}
+function planEditor(x){
+ const b=get(x.part),c=planContract(b),scope=b.t===7?get(b.project).name:linked(c.id,7).length?'未分配部分':'合同总额';
+ const toggle=(id,a,b,second)=>'<div class="apptToggle">'+[a,b].map((s,i)=>'<button type="button" aria-pressed="'+(!!i===second)+'" onclick="switchAppointment(this,\''+id+'\','+i+')">'+s+'</button>').join('')+'</div>';
+ return '<section class="card planQuota"><b>'+esc(c.name)+'</b><small>合同总额 '+yuan(c.amount)+(b.t===7||linked(c.id,7).length?' · '+esc(scope)+' '+yuan(planBase(b)):'')+'</small><strong>本次最多可预约 '+yuan(appointmentLimit(b,x))+'</strong></section>'+
+ (!x.id?'<label class="planAlarm doneOption"><input id="planDone" type="checkbox" onchange="toggleDone(this.checked)">已'+cashVerb(c)+'，保存时一并结清</label>':'')+
+ toggle('date','具体日期','时间说明',!!x.when)+
+ '<div id="dateMode" '+(x.when?'hidden':'')+'><label for="f_date">预约日期 *</label><input type="date" id="f_date" value="'+esc(x.date||'')+'"><label class="planAlarm"><input id="planAlarm" type="checkbox">保存后添加系统日历提醒</label></div>'+
+ '<div id="dateOther" '+(x.when?'':'hidden')+'><label for="f_when">什么时候'+groupLabel(c)+' *</label><input id="f_when" maxlength="120" placeholder="如验收后 7 天" value="'+esc(x.when||'')+'"><small>列在总览的「待定日期」中，确定日期后可添加日历提醒。</small></div>'+
+ toggle('amount','按金额','按比例',!!x.percent)+
+ '<div id="amountMode" '+(x.percent?'hidden':'')+'><label for="f_amount">预约金额（元） *</label><input id="f_amount" inputmode="decimal" oninput="previewAppointment()" value="'+(x.amount?moneyText(x.amount):'')+'"></div>'+
+ '<div id="amountOther" '+(x.percent?'':'hidden')+'><label for="f_percent">预约比例（%） *</label><input id="f_percent" inputmode="decimal" placeholder="如 30" oninput="previewAppointment()" value="'+esc(x.percent||'')+'"></div><small id="apptHint" aria-live="polite"></small>'
+}
+function switchAppointment(btn,key,index){
+ $(key+'Mode').hidden=!!index;$(key+'Other').hidden=!index;
+ for(const el of btn.parentNode.children)el.setAttribute('aria-pressed',el===btn);
+ previewAppointment()
+}
+function readAppointment(x,preview=false){
+ x.part=draft.part;
+ if(!preview){
+  if($('dateMode').hidden)x.when=$('f_when').value.trim();else x.date=$('f_date').value;
+  if(!x.date&&!x.when)throw Error('请选择日期或填写时间说明')
+ }
+ const b=get(x.part),base=planBase(b),limit=appointmentLimit(b,draft);
+ if(!preview){
+  const prior=draft.id?draft.prior:legacyPaid(b);
+  if(prior)x.prior=prior
+ }
+ if($('amountMode').hidden){
+  x.percent=$('f_percent').value.trim();
+  x.basis=draft.percent===x.percent?draft.basis:base;
+  x.amount=percentAmount(x.basis,x.percent)
+ }else x.amount=money($('f_amount').value.trim());
+ if(!x.amount)throw Error('预约金额至少为 0.01 元');
+ if(x.amount>limit)throw Error('超过可预约金额，最多 '+yuan(limit));
+ return limit-x.amount
+}
+function previewAppointment(){
+ const hint=$('apptHint'),x={};
+ try{
+  const rest=readAppointment(x,true);
+  hint.className='';
+  hint.textContent=(x.percent?yuan(x.basis)+' × '+x.percent+'% = '+yuan(x.amount)+' · ':'')+'还可预约 '+yuan(rest)
+ }catch(e){hint.className='past';hint.textContent=e.message}
+}
 function pendingSources(b){
- return used(b,3)<b.amount?linked(b.contract,3).filter(x=>unassigned(x)>0):[]
+ return used(b,3)<b.amount?linked(b.contract,3).filter(x=>!x.plan&&unassigned(x)>0):[]
 }
 function chips(s){
  const tags=[[s.p.phase,s.p.phase==='已完结'?'done':'']];
@@ -78,7 +214,7 @@ function chips(s){
  if(s.owing)tags.push(['杂费未付清','warn']);
  if(s.links.some(b=>pendingSources(b).length))tags.push(['有收付款待分配','warn']);
  if(s.income&&!s.ar&&!s.ap&&!s.owing)tags.push(['款项已结清','']);
- if(s.links.some(b=>installments(b).some(r=>r.remaining&&r.d<today())))tags.push(['已逾期','late']);
+ if(s.links.some(b=>installments(b).some(r=>r.remaining&&r.d&&r.d<today())))tags.push(['已逾期','late']);
  return '<div class="tags">'+tags.map(([name,cl])=>'<em class="'+cl+'">'+esc(name)+'</em>').join('')+'</div>'
 }
 
@@ -86,7 +222,7 @@ function fold(title,body,extra=''){
  return '<details class="fold '+extra+'"><summary>'+title+glyph('down')+'</summary><div class="inside">'+body+'</div></details>'
 }
 function phaseTags(s){
- const late=s.links.some(b=>installments(b).some(r=>r.remaining&&r.d<today()));
+ const late=s.links.some(b=>installments(b).some(r=>r.remaining&&r.d&&r.d<today()));
  return '<span class="tags"><em>'+esc(s.p.phase)+'</em>'+(late?'<em class="late">已逾期</em>':s.income&&!s.ar&&!s.ap&&!s.owing?'<em>款项已结清</em>':'')+'</span>'
 }
 function smallAmounts(ar,ap){
@@ -174,8 +310,8 @@ function projectDetail(p){
   if(info||p.files.length)h+='<section class="card projectInfo">'+(info?'<b>项目资料</b>'+info:'')+(p.files.length?'<div class="projectFiles"><b>项目附件</b>'+fileRows(p.files,false)+'</div>':'')+'</section>';
   h+=fold('资金往来',chips(s)+moneyPairs([['已收客户款',s.got],['已付供应商款',s.sent],['供应商待付',s.ap],['杂费已付',s.otherPaid],['杂费待付',s.owing],['实收减实付',s.got-s.sent-s.otherPaid]])+'<small>已收客户款 − 已付供应商款 − 已付杂费</small>','box');
   h+=contractInvoices(s.links);
-  let ds=projectDates().filter(e=>projectOf(e.x).id===id).sort((a,b)=>a.d.localeCompare(b.d));
-  h+=fold('待结计划',ds.map(dueRow).join('')||'<small>暂无待结款项</small>','box')+removeButton('删除项目')
+  let ds=projectDates().filter(e=>projectOf(e.x).id===id).sort((a,b)=>(a.d||'9999-12-31').localeCompare(b.d||'9999-12-31'));
+  h+=fold('收付款预约',ds.map(dueRow).join('')||'<small>暂无待结款项</small>','box')+removeButton('删除项目')
  }
  return h+'</div>'
 }
@@ -252,7 +388,7 @@ function allocationInput(x){
  '<input id="f_amount" inputmode="decimal" required value="'+moneyText(x.amount)+'" oninput="previewAllocation()"><small id="allocationPreview" aria-live="polite"></small>'
 }
 function useAllAvailable(){
- $('f_amount').value=moneyText(allocationLimit(draft));previewAllocation()
+ $('f_amount').value=moneyText(allocationLimit(draft));$('f_amount').dispatchEvent(new Event('input'))
 }
 function previewAllocation(){
  const box=$('allocationPreview');if(!box)return;
@@ -272,35 +408,70 @@ function splitSource(b,s){
  edit(8,prev?.id||'',{source:s.id,part:b.id,amount:max})
 }
 
-function contractPlan(b){
- const c=get(b.contract),verb=groupLabel(c),plans=installments(b),unplanned=b.amount-sum(parts(b,9));
- let html='<div class="line entryTitle"><b>'+esc(get(b.project).name)+'</b>'+(unplanned?plus("edit(9,'',{part:'"+b.id+"',amount:"+unplanned+"})",'新增分期'):'')+'</div>';
- if(unplanned&&plans.length)html+='<small>未排期 '+yuan(unplanned)+'</small>';
- let done='',open='';
- for(let {x,d,remaining} of plans){
-  const calendar=deadlines().findIndex(e=>e.planId===x.id);
-  const when=x.name?esc(x.name):'分期'+verb;
-  const label=remaining===0?'已结清':remaining<x.amount?'剩余':'待结';
-  let line='<div class="plan"><button class="planrow" onclick="detail(\''+x.id+'\')"><span>'+when+'<small class="'+(remaining&&d<today()?'past':'')+'">约定结款日 '+d+(remaining?' · '+settlementDays(d):'')+'</small></span><span>'+label+' <b>'+yuan(remaining||x.amount)+'</b></span></button>'+(calendar>=0?'<button class="calAdd" aria-label="加入日历" onclick="cal('+calendar+')">'+glyph('date')+'</button>':'')+'</div>';
-  if(remaining)open+=line;else done+=line
- }
- html+=open+(done?fold('已结清分期',done,'box'):'')+(!plans.length?'<small>暂未约定分期</small>':'');
- return html
+function planScopes(c){
+ const links=linked(c.id,7);
+ if(available(c)>0)links.push(c);
+ return links
+}
+function planScopeName(b){
+ return b.t===7?get(b.project).name:linked(b.id,7).length?'未分配部分':'本合同'
+}
+function planBalance(plan){
+ const x=get(plan);
+ return installments(get(x.part)).find(r=>r.x.id===plan).remaining
+}
+function finishPlan(plan){
+ const b=get(get(plan).part),amount=planBalance(plan);
+ if(amount)edit(3,'',{plan,contract:planContract(b).id,amount})
+}
+function addAppointment(){
+ const c=get(page.id),choices=planScopes(c).map(b=>({b,limit:appointmentLimit(b)})).filter(r=>r.limit);
+ const start=({b,limit})=>edit(9,'',{part:b.id,amount:limit});
+ if(!choices.length)return msg(left(c)?'剩余款项已全部预约，可点选已有计划修改':'合同款项已结清');
+ if(choices.length===1)return start(choices[0]);
+ panel('选择预约范围','<div class="panelBody choices">'+choices.map(({b,limit},i)=>
+  '<button data-scope="'+i+'"><span>'+esc(planScopeName(b))+'<small>最多可预约 '+yuan(limit)+'</small></span>'+glyph('next')+'</button>'
+ ).join('')+'</div>');
+ activePanel.layer.querySelectorAll('[data-scope]').forEach(btn=>btn.onclick=()=>{
+  hidePanel(false);start(choices[Number(btn.dataset.scope)])
+ })
+}
+function contractPlan(c){
+ const verb=groupLabel(c),received=c.side==='销售'?'已收':'已付',scopes=planScopes(c),rows=[];
+ for(const b of scopes)for(const r of installments(b))rows.push(r);
+ rows.sort((a,b)=>planCompare(a.x,b.x));
+ const free=Math.max(0,left(c)-sum(rows,'remaining'));
+ const status=free?'可预约 '+yuan(free):left(c)?'已全部预约':'款项已结清';
+ const header='<div class="line entryTitle"><b>'+verb+'计划</b><small class="planCapacity">'+status+'</small>'+(free?'<button class="addPlan" aria-label="新增'+verb+'预约" onclick="addAppointment()">＋</button>':'')+'</div>';
+ const warn=scopes.some(b=>b.t===7)&&linked(c.id,3).some(r=>!r.plan&&unassigned(r)>0)?'<small class="past">有收付款尚未分配，请在关联项目中核对。暂计金额按最早预约抵扣。</small>':'';
+ const items=rows.map(({x,d,remaining,estimated})=>{
+  const calendar=d&&remaining?'<button class="calAdd" aria-label="添加日历提醒" onclick="planReminder(\''+x.id+'\')">'+glyph('date')+'</button>':'';
+  const sub=[scopes.length>1||get(x.part).t===7?planScopeName(get(x.part)):'',x.name].filter(Boolean).join(' · ');
+  const tag=!remaining?'已结清':d?settlementDays(d):'日期待定';
+  return '<div class="plan"><button class="planrow" onclick="detail(\''+x.id+'\')">'+
+   '<span class="planWhen">'+esc(d||x.when)+chip(tag,!remaining?'saleChip':d&&d<=today()?'lateChip':'')+'</span>'+
+   (sub?'<small>'+esc(sub)+'</small>':'')+
+   '<span class="planMoney"><span>预约'+(x.percent?' '+esc(x.percent)+'%':'')+' <b>'+yuan(x.amount)+'</b></span>'+
+   '<span>'+(estimated?'暂计':'')+received+' <b>'+yuan(x.amount-remaining)+'</b></span></span></button>'+
+   (remaining?'<div class="planTools">'+calendar+'<button class="finishPlan" onclick="finishPlan(\''+x.id+'\')">确认'+cashVerb(c)+'</button></div>':'')+'</div>'
+ }).join('');
+ return '<section class="card permanentPlan">'+header+warn+(items||'<small class="emptyPlan">暂时没有任何计划</small>')+'</section>'
+}
+function planReminder(id){
+ const i=deadlines().findIndex(e=>e.planId===id);
+ if(i>=0)cal(i);else msg('已结清的预约无需提醒')
 }
 function projectPayments(b){
  const c=get(b.contract),verb=groupLabel(c);
-  const t=3,items=linked(c.id,t),rest=b.amount-used(b,t),canAdd=Math.min(rest,c.amount-sum(items)),label=verb+'流水';
-  const add=canAdd?plus("addSource(3,'"+b.id+"')",'登记本项目'+verb):'';
+  const t=3,items=linked(c.id,t),rest=b.amount-used(b,t),label=verb+'流水';
   const rows=items.map(x=>{
    const r=parts(b,8).find(y=>y.source===x.id),free=unassigned(x);
+   if(x.plan)return r?'<div class="source">'+jump(x.id,x.date+' · '+yuan(x.amount))+'<small>按计划计入</small></div>':'';
    let meta=r?.amount===x.amount?'全额计入':r?'原单 '+yuan(x.amount):'未计入';
    if(free&&free!==x.amount)meta+=' · 可分配 '+yuan(free);
    return '<div class="source"><div class="line">'+jump(x.id,title(x))+'<b>'+yuan(r?.amount??x.amount)+'</b></div><small>'+x.date+' · '+meta+'</small><div class="line">'+(r?jump(r.id,'分配详情'):'<small>'+(free?'原单金额':'已分给其他项目')+'</small>')+(r||free&&rest?'<button class="soft pill" onclick="splitSource(get(\''+b.id+'\'),get(\''+x.id+'\'))">'+(r?'调整':'分配')+'</button>':'')+'</div></div>'
   }).join('');
-  return rows||add?fold(label+'分配',rows+add):''
-}
-function addSource(t,id){
- const b=get(id);edit(t,'',{contract:b.contract,fromPart:b.id})
+  return rows?fold(label+'分配',rows):''
 }
 function projectEditor(t){
  const x=draft;
@@ -311,37 +482,64 @@ function projectEditor(t){
  }
  if(t===8){let r=get(x.source),b=get(x.part);
   return '<section class="card"><b>'+esc(title(r))+'</b>'+moneyPairs([['原始金额',r.amount],['可分配',Math.min(unassigned(r),b.amount-used(b,r.t))+(x.id?x.amount:0)]])+'</section>'}
- if(t===9)return '<section class="card">'+esc(get(get(x.part).contract).name)+' · '+groupLabel(get(get(x.part).contract))+'计划<small>请填写本期应结金额，包含已支付的部分。</small></section>';
- if(t===3&&x.fromPart)return '<section class="card">本次金额将全部归入「'+esc(projectOf(get(x.fromPart)).name)+'」</section>';
+ if(t===9)return planEditor(x);
+ if(t===3&&x.plan){
+  const p=get(x.plan);
+  return '<section class="card"><b>'+esc(p.date||p.when)+' · 预约 '+yuan(p.amount)+'</b><small>本次最多可'+cashVerb(get(x.contract))+' '+yuan(planBalance(p.id)+(x.id?x.amount:0))+'，部分到账可修改金额。</small></section>'
+ }
+ if(t===3&&!x.id)return '<section class="card">保存时同步创建一条已结清计划。已有预约请从计划中确认收付款。</section>';
  if(x.nextVendor)return '<section class="card">保存后直接绑定到「'+esc(get(x.nextVendor).name)+'」</section>';
  if(x.fromProject)return '<section class="card">'+chip(x.side+'合同',x.side==='销售'?'saleChip':'buyChip')+' '+esc(get(x.fromProject).name)+'<small>保存后填写本项目的分摊金额。</small></section>';
  return ''
 }
 function completeProjectSave(x){
+ const done=x.t===9&&!!$('planDone')?.checked;
+ const alarm=!done&&x.t===9&&x.date&&$('planAlarm').checked;
  const adds=[x],replaced=new Set([x.id]);
  if(x.t===4&&draft.nextVendor)adds.push(vendorLink(draft.nextVendor,x.id));
  if(draft.id&&x.t===3&&x.amount!==draft.amount){
   const matches=rel('source',8,x.id);
-  if(matches.length===1&&matches[0].amount===draft.amount&&get(matches[0].part).amount===get(draft.contract).amount){
+  if(matches.length===1&&matches[0].amount===draft.amount&&(draft.plan||get(matches[0].part).amount===get(draft.contract).amount)){
    adds.push({...matches[0],amount:x.amount});replaced.add(matches[0].id)
   }
  }
  const make=(b,s)=>({id:uid(),t:8,part:b.id,source:s.id,amount:s.amount,files:[]});
+ if(x.t===7&&x.amount===get(x.contract).amount){
+  for(const plan of parts(get(x.contract),9)){adds.push({...plan,part:x.id});replaced.add(plan.id)}
+ }
  if(x.t===7&&!draft.id&&x.amount===get(x.contract).amount){
   for(let s of linked(x.contract,3))adds.push(make(x,s))
  }
+ if(x.t===3&&x.plan&&x.amount>planBalance(x.plan)+(draft.id?draft.amount:0))throw Error('不能超过本期剩余金额');
+ if(done){
+  const b=get(x.part);
+  if(!x.date||x.date>today())throw Error('实际收付款日期不能晚于今天');
+  const payment={id:uid(),t:3,contract:planContract(b).id,plan:x.id,date:x.date,amount:x.amount,files:[]};
+  adds.push(payment);
+  if(b.t===7)adds.push(make(b,payment))
+ }
  if(x.t===3&&!draft.id){
-  const b=draft.fromPart?get(draft.fromPart):list(7).find(r=>r.contract===x.contract&&r.amount===get(x.contract).amount);
-  if(b)adds.push(make(b,x))
+  if(!x.date||x.date>today())throw Error('请填写不晚于今天的实际收付款日期');
+  let b;
+  if(x.plan)b=get(get(x.plan).part);
+  else{
+   const choices=planScopes(get(x.contract)).filter(scope=>appointmentLimit(scope)>=x.amount);
+   if(choices.length!==1)throw Error('请从合同计划中选择对应款项或新增已结清计划');
+   b=choices[0];
+   x.plan=uid();
+   adds.push({t:9,id:x.plan,part:b.id,amount:x.amount,date:x.date,prior:legacyPaid(b),files:[]})
+  }
+  if(b.t===7)adds.push(make(b,x))
  }
  commit([...adds,...data.filter(a=>!replaced.has(a.id))]);
  const origin=draft.fromProject,wasNew=!draft.id,nextProject=draft.nextProject,nextVendor=draft.nextVendor;
  goBack(true);
+ if(alarm)planReminder(x.id);
  if(nextProject&&projectRole(x))edit(6,'',{org:x.id});
 
  if(wasNew&&x.t===6)detail(x.id);
  if(wasNew&&x.t===1&&origin)edit(7,'',{project:origin,contract:x.id,amount:x.amount});
- msg(nextVendor?'已新建并绑定供应商':adds.length>1?'已保存并分配 '+(adds.length-1)+' 笔原单':'已保存')
+ msg(done?'计划已结清':x.t===3&&x.plan?'已更新计划收付款':nextVendor?'已新建并绑定供应商':adds.length>1?'已保存并分配 '+(adds.length-1)+' 笔原单':'已保存')
 }
 function contractInvoices(links){
  const ids=new Set(links.map(b=>b.contract));

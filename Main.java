@@ -355,7 +355,7 @@ public class Main extends Activity {
   if(result!=RESULT_OK||intent==null||intent.getData()==null){erase(pass);js("busy(false)");return;}
   Uri u=intent.getData();
   new Thread(()->{try{
-    if(n==2||n==12){if(n==12&&pass==null)throw new IOException();exportZip(u,pass);toast("备份完成，已回读核验台账与全部附件");}
+    if(n==2||n==12){if(n==12&&pass==null)throw new IOException();exportZip(u,pass);toast("备份完成，已检查账本和附件");}
     if(n==3||n==13){trial=n==13;restore(u,null);}
     if(n==1){
      ContentResolver cr=getContentResolver();String name="附件", type=cr.getType(u),id=UUID.randomUUID().toString();

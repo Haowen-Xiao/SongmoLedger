@@ -80,7 +80,7 @@ final class Reader implements AutoCloseable {
   init();
   int w=image.getWidth(),h=image.getHeight();float scale=960f/Math.max(w,h);
   float[][] map=run(image,32*Math.max(1,Math.round(w*scale/32)),32*Math.max(1,Math.round(h*scale/32)),true);
-  StringBuilder out=new StringBuilder();int lines=0;
+  StringBuilder out=new StringBuilder();int lines=0;Rect anchor=null;
   for(Rect box:boxes(map,w,h)){
    if(box.isEmpty())continue;
    if(++lines>100){out.append("\n[本页仅识别前100个文字块]");break;}
@@ -93,7 +93,14 @@ final class Reader implements AutoCloseable {
     if(index!=0&&last!=index&&index<=alphabet.length)line.append(alphabet[index-1]);
     last=index;
    }
-   if(line.length()>0)out.append(line).append('\n');
+   if(line.length()>0){
+    // Keep horizontally aligned labels, values and table cells on one row.
+    if(anchor==null||Math.abs(box.centerY()-anchor.centerY())>=anchor.height()*.45f){
+     if(anchor!=null)out.append('\n');
+     anchor=box;
+    }else out.append('\t');
+    out.append(line);
+   }
   }
   return out.toString();
  }
@@ -102,13 +109,14 @@ final class Reader implements AutoCloseable {
   if(n.endsWith(".pdf")||type.equals("application/pdf")){
    StringBuilder out=new StringBuilder();
    try(PdfRenderer pdf=new PdfRenderer(ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY))){
-    for(int i=0;i<Math.min(pdf.getPageCount(),3);i++)try(PdfRenderer.Page p=pdf.openPage(i)){
+    int pages=pdf.getPageCount();
+    for(int i=0;i<Math.min(pages,4);i++)try(PdfRenderer.Page p=pdf.openPage(i==3?pages-1:i)){
      float ratio=1800f/Math.max(p.getWidth(),p.getHeight());
      Bitmap b=Bitmap.createBitmap(Math.max(1,(int)(ratio*p.getWidth())),Math.max(1,(int)(ratio*p.getHeight())),Bitmap.Config.ARGB_8888);
      b.eraseColor(Color.WHITE);p.render(b,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-     out.append(scan(b)).append('\n');b.recycle();
+     try{out.append(scan(b)).append("\n\n");}finally{b.recycle();}
     }
-    if(pdf.getPageCount()>3)out.append("[仅识别前3页]");
+    if(pages>4)out.insert(0,"[仅识别前3页和末页]\n");
    }
    return out.toString();
   }
@@ -124,7 +132,14 @@ final class Reader implements AutoCloseable {
      StringBuilder text=new StringBuilder();
      while(x.next()!=XmlPullParser.END_DOCUMENT&&text.length()<24000){
       if(x.getEventType()==XmlPullParser.START_TAG&&"t".equals(x.getName()))text.append(x.nextText());
-      if(x.getEventType()==XmlPullParser.END_TAG&&"p".equals(x.getName()))text.append('\n');
+      if(x.getEventType()==XmlPullParser.END_TAG){
+       if("p".equals(x.getName()))text.append('\n');
+       if("tc".equals(x.getName())){
+        if(text.length()>0&&text.charAt(text.length()-1)=='\n')text.setLength(text.length()-1);
+        text.append('\t');
+       }
+       if("tr".equals(x.getName()))text.append('\n');
+      }
      }
      return text.toString();
     }

@@ -28,7 +28,9 @@ public class Main extends Activity {
  synchronized char[] takePassword(){char[] a=exportPassword;exportPassword=null;return a;}
  void erase(char[] a){if(a!=null)Arrays.fill(a,(char)0);}
  protected void onStop(){voice.background();if(gate!=null)gate.stop();super.onStop();}
+ Updater updates;
  protected void onDestroy(){
+  updates.close();
   erase(takePassword());if(gate!=null)gate.destroy();
   if(pending!=null)pending.close();super.onDestroy();
  }
@@ -51,7 +53,7 @@ public class Main extends Activity {
   }
  }
  public void onCreate(Bundle b){
-  super.onCreate(b);cleanBackupCache();db=new LedgerStore(getFilesDir());
+  super.onCreate(b);updates=new Updater(this);cleanBackupCache();db=new LedgerStore(getFilesDir());
   // Complete an interrupted write made by older Android AtomicFile versions.
   if(new File(getFilesDir(),"ledger.json.bak").exists()&&!db.history.exists()){
    try(InputStream ignored=new AtomicFile(db.live).openRead()){}catch(IOException ignored){}
@@ -151,6 +153,12 @@ public class Main extends Activity {
   finally{if(c!=null)c.disconnect();}
  }
  class Bridge {
+  @JavascriptInterface public String appVersion(){return updates.version();}
+  @JavascriptInterface public void checkUpdate(boolean user){updates.check(user);}
+  @JavascriptInterface public void downloadUpdate(){updates.download(false);}
+  @JavascriptInterface public void installUpdate(){updates.download(true);}
+  @JavascriptInterface public void cancelUpdate(){updates.cancel();}
+  @JavascriptInterface public void allowUpdate(){runOnUiThread(()->updates.access());}
   @JavascriptInterface public String agentInfo(){return agent.info();}
   @JavascriptInterface public boolean configure(String url,String model,String key){return agent.set(url,model,key);}
   @JavascriptInterface public void plan(String url,String model,String rules,String question,int id){
@@ -335,7 +343,9 @@ public class Main extends Activity {
   }finally{if(temp!=null)temp.delete();}
  }
  protected void onActivityResult(int n,int result,Intent intent){
-  super.onActivityResult(n,result,intent);if(n==41){gate.finish(result==RESULT_OK);return;}if(n==9)return;
+  super.onActivityResult(n,result,intent);
+  if(n==Updater.ACCESS||n==Updater.INSTALL){updates.returned(n);return;}
+  if(n==41){gate.finish(result==RESULT_OK);return;}if(n==9)return;
   if(n==4){
    if(result==RESULT_OK&&intent!=null)new Thread(()->importItem(new Intent(Intent.ACTION_VIEW,intent.getData()))).start();
    else js("smartError('已取消选择')");

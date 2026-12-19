@@ -5,6 +5,7 @@ function settingsPage(){
  entry(glyph('backup'),'数据与备份','完整导出、试恢复与历史版本','go({backup:true})')+
  (Phone.changeLock?entry(glyph('check'),'应用锁',lockLabel(),'lockPrompt()','lockState'):'')+
  '</section><h2>使用偏好</h2><section class="card prefs">'+
+ (Phone.checkUpdate?entry(glyph('info'),'检查更新',esc(versionLabel()),'checkVersion(true)','versionState'):'')+
  entry(glyph('layout'),'页面排版',document.documentElement.classList.contains('compact')?'紧凑':'标准','layoutOptions()','layoutState')+
  entry(glyph('extra'),'松墨助手 · API',agentInfo().model?'已配置 · '+esc(agentInfo().model):'未配置 · 仍可用关键词查账','agentSettings()','apiState')+
  '</section><p class="hint">新建合同、收付款、发票、杂费时自动检查疑似重复记录。发票号码仍需唯一。</p>'
@@ -88,4 +89,57 @@ function duplicateCheck(x){
   })
  };
  return true
+}
+
+let versionStatus='',pendingVersion=null,updateBusy=false;
+function versionLabel(){
+ return '当前版本 '+Phone.appVersion()+' · '+(versionStatus||'启动时向 GitHub 检查新版')
+}
+function setVersionStatus(s){
+ versionStatus=s;
+ if($('versionState'))$('versionState').textContent=versionLabel()
+}
+function checkVersion(manual){
+ if(updateBusy)return;
+ pendingVersion=null;
+ setVersionStatus('正在检查…');
+ Phone.checkUpdate(manual)
+}
+function showPendingVersion(){
+ if(!pendingVersion||activePanel||!$('mask').hidden||page.form||page.id||!(page.settings||page.t===0))return;
+ const e=pendingVersion;
+ pendingVersion=null;
+ const ready=e.state==='ready'||e.state==='returned',permission=e.state==='permission';
+ const title=permission?'需要安装权限':ready?'已校验安装包':'发现新版本 '+e.version;
+ const info=permission?'请在系统设置中允许松墨账簿安装应用，返回后再点「继续安装」。更新完成后可关闭此权限。':
+  ready?'安装包和签名已通过校验。请在安卓系统中确认覆盖更新，无需卸载。':'更新前建议先导出完整备份。点击下载后才会获取安装包。';
+ const action=permission?'Phone.allowUpdate()':'startUpdate('+ready+')';
+ panel(title,'<div class="panelBody" id="versionPanel"><b>'+esc(Phone.appVersion())+' → '+esc(e.version)+' · '+(e.size/1048576).toFixed(1)+' MB</b>'+
+  (!permission&&!ready&&e.notes?'<p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(e.notes)+'</p>':'')+
+  '<p class="hint">'+info+'</p></div><div class="sheetFoot line"><button onclick="hidePanel()">稍后</button><button class="primary" onclick="hidePanel(false);'+action+'">'+(permission?'去设置':ready?'继续安装':'下载更新')+'</button></div>')
+}
+function startUpdate(install){
+ updateBusy=true;
+ panel(install?'准备安装':'下载更新','<div class="panelBody" id="versionPanel"><progress style="width:100%;accent-color:#177968" id="updateBar" max="100"></progress><p id="updateText">'+(install?'重新校验安装包…':'正在连接 GitHub…')+'</p></div><div class="sheetFoot"><button onclick="hidePanel()">取消</button></div>','sheet',()=>Phone.cancelUpdate());
+ if(install)Phone.installUpdate();else Phone.downloadUpdate()
+}
+function versionEvent(e){
+ if(e.state==='progress'||e.state==='verifying'){
+  if(!$('updateBar'))return;
+  if(e.state==='progress'){
+   $('updateBar').value=Number(e.message);$('updateText').textContent='已下载 '+e.message+'%'
+  }else{$('updateBar').removeAttribute('value');$('updateText').textContent=e.message}
+  return
+ }
+ updateBusy=false;
+ if($('versionPanel'))hidePanel(false);
+ if(e.state==="installing")return;
+ if(['error','latest','cancelled'].includes(e.state)){
+  setVersionStatus(e.state==='error'?'检查或下载失败，点此重试':e.message);
+  if(e.manual)msg(e.message);
+  return
+ }
+ setVersionStatus('新版本 '+e.version);
+ pendingVersion=e;
+ showPendingVersion()
 }

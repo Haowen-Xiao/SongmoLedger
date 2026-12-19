@@ -6,6 +6,14 @@ Manage contracts, invoices, payments and expenses by project on Android. Records
 
 On Overview, open Settings (设置) → 页面排版 to choose Standard (标准) or Compact (紧凑). Compact reduces spacing while keeping font sizes and page order. Android remembers the choice locally. It is excluded from ledger backups.
 
+## Installation and updates
+
+Download the signed APK from [GitHub Releases](https://github.com/Haowen-Xiao/SongmoLedger/releases/latest). For versions up to 2.5.2, back up first and install over the existing app. Do not uninstall or clear storage.
+
+Starting with 2.6.0, the app checks GitHub for a stable release once per cold launch and on demand in Settings (设置 → 检查更新). Requests exclude ledger data, attachments and API keys. Downloads require your approval. The app verifies size, SHA-256, package, version and signing certificate before Android asks you to confirm installation. You may revoke installation permission afterwards.
+
+Maintainers must increment versionCode, use the original signing key and publish a stable `vX.Y.Z` release with a `SongmoLedger-X.Y.Z.apk` asset and SHA-256 digest in the GitHub API. Builds signed with a different key cannot install the official update in place.
+
 ## Try a shared purchase
 
 Open the [Playground](https://haowen-xiao.github.io/SongmoLedger/#en). In Overview (总览), scroll to the Sankey diagram (供货流向桑基图) and select either ribbon from 网络设备集采. The school project takes ¥35,000 of a ¥50,000 purchase and the exhibition project takes ¥15,000. Use Contracts (合同) to switch between purchases and sales, or Projects (项目) to compare margins.
@@ -57,7 +65,7 @@ export BT="$ANDROID_HOME/build-tools/35.0.0"
 bash build.sh
 ```
 
-The build produces `build/SongmoLedger-2.5.2.apk`. The repository excludes signing credentials, real ledger data, attachments and API keys.
+The build produces `build/SongmoLedger-2.6.0.apk`. The repository excludes signing credentials, real ledger data, attachments and API keys.
 
 ## Tests
 

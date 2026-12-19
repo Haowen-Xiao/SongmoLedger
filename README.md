@@ -6,6 +6,14 @@
 
 打开「总览 → 右上角设置 → 页面排版」，可在「标准」与「紧凑」之间切换。紧凑模式缩小留白，保留字号和页面顺序。安卓端会记住选择，偏好不随账本导出。
 
+## 安装与更新
+
+从 [GitHub Releases](https://github.com/Haowen-Xiao/SongmoLedger/releases/latest) 下载签名 APK。2.5.2 及更早版本请先备份，再直接覆盖安装，切勿卸载或清除存储。
+
+从 2.6.0 起，每次冷启动向 GitHub 检查一次正式版，也可在「设置 → 检查更新」手动检查。请求不包含账本、附件或助手密钥。只有主动选择下载才会获取 APK。应用核对大小、SHA-256、包名、版本和签名后交给系统确认安装。如果系统要求允许此来源安装应用，可在安装后关闭权限。
+
+发布维护者需递增 versionCode，并使用原签名密钥。正式发布标签为 `vX.Y.Z`，附件为 `SongmoLedger-X.Y.Z.apk`，GitHub API 必须返回 SHA-256。自行签名的构建无法直接使用官方签名包升级。
+
 ## 先试一笔共用采购
 
 打开 [Playground](https://haowen-xiao.github.io/SongmoLedger/)，在「总览 → 图表统计 → 供货流向桑基图」点选「网络设备集采」的流带。5 万元合同中，书院项目分到 3.5 万元，展厅项目分到 1.5 万元。你还可以在「合同」切换采购和销售，或在「项目」查看各自毛利。
@@ -57,7 +65,7 @@ export BT="$ANDROID_HOME/build-tools/35.0.0"
 bash build.sh
 ```
 
-产物位于 build/SongmoLedger-2.5.2.apk。签名密钥、真实业务记录、附件和 API 密钥均不包含在仓库中。
+产物位于 build/SongmoLedger-2.6.0.apk。签名密钥、真实业务记录、附件和 API 密钥均不包含在仓库中。
 
 ## 测试
 

@@ -18,7 +18,10 @@ final class Archive {
   return s.toString();
  }
  static Set<String> ids(String d)throws Exception{
-  Set<String> set=new LinkedHashSet<>();JSONArray a=new JSONArray(d);
+  return ids(new JSONArray(d));
+ }
+ static Set<String> ids(JSONArray a)throws Exception{
+  Set<String> set=new LinkedHashSet<>();
   for(int j=0;j<a.length();j++){
    JSONArray fs=a.getJSONObject(j).getJSONArray("files");
    for(int k=0;k<fs.length();k++){

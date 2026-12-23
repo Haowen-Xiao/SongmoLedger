@@ -237,3 +237,14 @@ label.doneOption{color:#006858;font-weight:600;margin-top:12px}
 .planTools{display:grid;justify-items:end;gap:5px;padding:8px 0}
 .finishPlan{background:#007367;color:white;font-size:var(--text-control);min-height:40px;padding:8px 10px;white-space:nowrap;border-radius:12px}
 .emptyPlan{display:block;text-align:center;border-top:1px solid #e6eded;padding:18px 0 8px}
+.checkSales{padding:10px 0;border-top:1px solid #e5edee}
+.checkSales summary{color:#526771;font-size:var(--text-meta);padding:8px 0}
+.checkSales>small{margin:0 0 12px}
+.checkSales button .chip{flex:none}
+#contractSideHint:not(.past){color:#00695b}
+.pendingDeals{margin:12px 0;border-top:1px solid #e2ebeb;padding-top:6px}
+.pendingDeals button{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;gap:8px;background:#eff8f6;color:#12685f;padding:12px;margin-top:7px;border-radius:12px}
+.pendingDeals button:disabled{color:#65747c;background:#f5f7f8}
+.pendingDeals small{display:block;margin-top:4px}
+.pendingDeals button>span:first-child,#vendorList button>span:first-child,#deals button>span:first-child{min-width:0;overflow-wrap:anywhere}
+.pendingDeals .chip,#vendorList .chip{flex:none}

@@ -25,6 +25,10 @@ final class LedgerStore {
  static String hash(byte[] bytes)throws Exception{
   return Archive.digest(new ByteArrayInputStream(bytes),null,Archive.LIMIT);
  }
+ // Verify the entire file without allocating another ledger-sized array.
+ static String fileHash(File f)throws Exception{
+  try(InputStream in=new FileInputStream(f)){return Archive.digest(in,null,Archive.LIMIT);}
+ }
  static byte[] bytes(File f)throws IOException{
   if(!f.isFile()||f.length()>Archive.LIMIT)throw new IOException("ledger size");
   return java.nio.file.Files.readAllBytes(f.toPath());
@@ -38,7 +42,7 @@ final class LedgerStore {
   try(FileOutputStream o=new FileOutputStream(f)){
    o.write(b);o.getFD().sync();
   }
-  if(!sha.equals(hash(bytes(f))))throw new Fault("回读校验失败，请检查手机存储");
+  if(!sha.equals(fileHash(f)))throw new Fault("回读校验失败，请检查手机存储");
  }
  static void directory(File f)throws IOException{
   if(!f.isDirectory()&&!f.mkdir())throw new IOException("mkdir");
@@ -70,7 +74,7 @@ final class LedgerStore {
   File[] all=versions();
   if(all.length==0||!all[0].getName().endsWith("-"+sha))return false;
   File mirror=all[0];
-  if(mirror.length()<=Archive.LIMIT&&sha.equals(hash(bytes(mirror))))return true;
+  if(mirror.length()<=Archive.LIMIT&&sha.equals(fileHash(mirror)))return true;
   // Only rebuild a damaged mirror when live matches the last committed digest.
   File repair=new File(history,"repair");
   writeVerified(repair,bytes(live),sha);
@@ -89,7 +93,7 @@ final class LedgerStore {
    String text=decode(raw);int count=new JSONArray(text).length();
    if(!known(revision)){
     File pending=new File(history,"pending");
-    if(pending.isFile()&&revision.equals(hash(bytes(pending))))atomic(pending,next(revision,count));
+    if(pending.isFile()&&revision.equals(fileHash(pending)))atomic(pending,next(revision,count));
     else if(versions().length==0)snapshot(raw,revision,count); // first upgrade
     else throw new Fault("主账本与历史校验值不符");
    }
@@ -113,10 +117,12 @@ final class LedgerStore {
    byte[] raw=text.getBytes(StandardCharsets.UTF_8);
    if(raw.length>Archive.LIMIT)throw new Fault("账本已达 16 MiB 上限，请先导出备份");
    if(!text.equals(decode(raw)))throw new Fault("请检查文字编码");
-   int count=new JSONArray(text).length();
+   JSONArray rows=new JSONArray(text);
+   int count=rows.length();
+   Set<String> attachments=Archive.ids(rows);
    String sha=hash(raw);
    if(root.getUsableSpace()<raw.length*2L+8*1024*1024)throw new Fault("手机空间不足，请释放空间后重试");
-   for(String id:Archive.ids(text)){
+   for(String id:attachments){
     File f=new File(root,id);
     if(!f.isFile()||f.length()>Archive.MAXFILE)throw new Fault("附件缺失或超限，请检查附件或恢复完整 ZIP");
    }

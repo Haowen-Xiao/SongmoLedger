@@ -9,6 +9,7 @@ function run(){
  let n=0;
  const failures=[];
  try{
+  w.commit([{...w.get('contract201'),id:'pending001',name:'预先录入采购合同',code:'CG-001',files:[]},...JSON.parse(w.Phone.load())]);
   for(const [width,height] of [[320,568],[360,640],[375,812],[393,852],[430,932],[540,720],[768,1024],[568,320],[844,390]]){
    frame.width=width;frame.height=height;
    let normal;
@@ -44,6 +45,12 @@ function run(){
      d.querySelector('#rows .row').click();check('detail'+t);
      w.tab(t);w.edit(t);check('form'+t)
     }
+    w.tab(6);w.detail('project01');w.sectionTo(1);check('supplier list');
+    const pending=d.querySelector('[data-existing="pending001"]');
+    if(!pending?.clientHeight||pending.disabled)throw Error('missing purchase preview');
+    pending.closest('.vendor').querySelector('.pill').click();check('purchase picker');
+    if(!d.querySelector('[data-deal="pending001"]')?.clientHeight||!d.querySelector('#deals').clientHeight)throw Error('missing purchase picker');
+    w.hidePanel();
     w.tab(0);w.go({flow:true});check('flow')
    }
   }

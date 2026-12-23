@@ -7,18 +7,19 @@ function agentInfo(){try{return JSON.parse(Phone.agentInfo?.()||'{}')}catch(e){r
 function agentSettings(){
  if(!Phone.configure)return msg('请在安卓端配置 API，演示版只支持关键词查账');
  const cfg=agentInfo();
- panel('助手 API','<div class="panelBody"><p>兼容 Chat Completions。云端只解析你确认发送的问题，计算与查账在本机完成。</p><label>完整 HTTPS 接口地址</label><input type="url" id="agentURL" placeholder="https://…/v1/chat/completions"><label>模型名称</label><input id="agentModel" placeholder="服务商提供的模型 ID"><label>API 密钥</label><input type="password" id="agentSecret" autocomplete="off" placeholder="'+(cfg.url?'已保存，更新时请重新输入':'输入密钥')+'"><small>密钥通过系统密钥库加密保存，仅用于此接口，不随备份导出。单据识别独立配置。</small><small role="alert" id="configError"></small><button class="primary wide" id="saveConfig">保存配置</button>'+(cfg.url?'<button class="wide soft" id="resetConfig">移除配置</button>':'')+'</div>');
- $('agentURL').value=cfg.url||'';$('agentModel').value=cfg.model||'';
- const saveConfig=(url,model,key)=>{
-  if(!Phone.configure(url,model,key))return $('configError').textContent='请检查 HTTPS 完整路径、模型、密钥和系统密钥库';
+ panel('助手 API','<div class="panelBody"><p>查账与单据识别共用接口和密钥。支持 Chat Completions 和 Responses。每次发送前都会请你确认。</p><label>完整 HTTPS 接口地址</label><input type="url" id="agentURL" placeholder="https://…/v1/chat/completions"><label>查账与文字识别模型</label><input id="agentModel" placeholder="服务商提供的模型 ID"><label>图片和 PDF 视觉模型（可选）</label><input id="agentVision" placeholder="支持看图的模型 ID"><small>同一个模型支持看图时，可填相同名称。留空则先在手机提取文字，再交给文字模型。</small><label>API 密钥</label><input type="password" id="agentSecret" autocomplete="off" placeholder="'+(cfg.url?'已保存，同一接口留空沿用':'输入密钥')+'"><small>密钥通过系统密钥库加密保存，仅用于此接口，不随备份导出。请勿使用共享密钥。</small><small role="alert" id="configError"></small><button class="primary wide" id="saveConfig">保存配置</button>'+(cfg.url?'<button class="wide soft" id="resetConfig">移除配置</button>':'')+'</div>');
+ $('agentURL').value=cfg.url||'';$('agentModel').value=cfg.model||'';$('agentVision').value=cfg.vision||'';
+ $('agentURL').oninput=()=>{$('agentSecret').value='';$('agentSecret').placeholder=$('agentURL').value.trim()===cfg.url?'留空沿用原密钥':'接口已变更，请输入密钥'};
+ const saveConfig=(url,model,key,vision="")=>{
+  if(!Phone.configure(url,model,key,vision))return $('configError').textContent='请检查 HTTPS 完整路径、模型、密钥和系统密钥库';
   hidePanel(false);if(page.agent)render();else if($('apiState'))$('apiState').textContent=model?'已配置 · '+model:'未配置 · 仍可用关键词查账';
-  msg(url?'已保存，首次提问时可验证连接':'已移除')
+  msg(url?'已保存，查账和智能填写将使用此配置':'已移除')
  };
  $('saveConfig').onclick=()=>{
   const inputs=['agentURL','agentModel','agentSecret'].map(k=>$(k).value.trim());
-  if(inputs.every(Boolean))saveConfig(...inputs);else $('configError').textContent='请填写完整的接口、模型和密钥'
+  if(inputs[0]&&inputs[1]&&(inputs[2]||inputs[0]===cfg.url))saveConfig(...inputs,$('agentVision').value.trim());else $('configError').textContent='请填写完整的接口、模型和密钥'
  };
- if($('resetConfig'))$('resetConfig').onclick=()=>ask('trash','移除助手 API？','仍然可以使用本机查账。','移除',()=>saveConfig('','',''))
+ if($('resetConfig'))$('resetConfig').onclick=()=>ask('trash','移除查账和识别 API？','仍然可以使用本机查账。','移除',()=>saveConfig('','',''))
 }
 function agentPage(){
  if(page.plan){

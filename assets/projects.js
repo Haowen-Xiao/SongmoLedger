@@ -319,14 +319,26 @@ function sectionTo(i){page.section=i;let y=scrollY;render();scrollTo(0,Math.min(
 function vendorLink(project,org){return {id:uid(),t:11,project,org,files:[]}}
 function addVendor(){
  const p=get(page.id),bound=projectStats(p).vendors;
- const opts=list(4).filter(v=>vendorRole(v)&&!bound.has(v.id));
- panel('绑定新供应商','<div class="lookup"><input id="findVendor" placeholder="搜索供应商、联系人或电话"></div><div id="vendorList" class="panelBody choices"></div><div class="sheetFoot"><button id="newVendor">＋ 新建供应商并绑定</button></div>');
+ const opts=list(4).filter(v=>vendorRole(v)&&!bound.has(v.id)).map(v=>{
+  const deals=rel('org',1,v.id).filter(c=>c.side==='采购');
+  const names=deals.map(c=>[c.name,c.code].filter(Boolean).join(' · '));
+  const search=[v.name,...contactsOf(v).map(c=>[c.name,c.tag,c.phone].join(' ')),...names].join(' ').toLowerCase();
+  return {v,names,search}
+ });
+ panel('绑定新供应商','<div class="lookup"><input id="findVendor" placeholder="搜索供应商、合同、编号或联系人"></div><div id="vendorList" class="panelBody choices"></div><div class="sheetFoot"><button id="newVendor">＋ 新建供应商并绑定</button></div>');
  function fill(){
   const q=$('findVendor').value.trim().toLowerCase();
-  $('vendorList').innerHTML=opts.filter(v=>[v.name,...contactsOf(v).map(c=>[c.name,c.tag,c.phone].join(' '))].join(' ').toLowerCase().includes(q)).map(v=>'<button data-vendor="'+v.id+'"><span>'+esc(v.name)+'<small>'+esc(v.role)+'</small></span><span class="chip saleChip">绑定</span></button>').join('')||'<div class="empty">'+(q?'未找到匹配的供应商':'暂无可绑定的供应商')+'<small>已绑定的供应商不会重复显示</small></div>';
+  $('vendorList').innerHTML=opts.filter(o=>o.search.includes(q)).map(({v,names})=>{
+   const example=names.find(n=>n.toLowerCase().includes(q))||names[0];
+   const hint=names.length?names.length+' 份采购合同 · '+esc(example):'暂无采购合同';
+   return '<button data-vendor="'+v.id+'"><span>'+esc(v.name)+'<small>'+hint+'</small></span><span class="chip saleChip">绑定</span></button>'
+  }).join('')||'<div class="empty">'+(q?'未找到匹配的供应商':'暂无可绑定的供应商')+'<small>已绑定的供应商不会重复显示</small></div>';
   $('vendorList').querySelectorAll('button').forEach(b=>b.onclick=()=>{
-   try{commit([vendorLink(p.id,b.dataset.vendor),...data]);hidePanel(false);render();msg('已绑定供应商')}
-   catch(e){hidePanel(false);msg(e.message)}
+   const org=b.dataset.vendor;
+   try{commit([vendorLink(p.id,org),...data]);hidePanel(false);render()}
+   catch(e){hidePanel(false);msg(e.message);return}
+   if(rel('org',1,org).some(c=>c.side==='采购'))purchasePicker(p,org);
+   else msg('已绑定供应商')
   })
  }
  $('findVendor').oninput=fill;fill();
@@ -335,10 +347,22 @@ function addVendor(){
 function vendorCard(s,org){
  const p=s.p,arr=s.buys.filter(b=>get(b.contract).org===org);
  const n=arr.reduce((v,b)=>v+used(b,3),0),binding=belongs(p,11).find(x=>x.org===org);
- let h='<div class="vendor" data-supplier="'+org+'"><div class="line">'+jump(org,get(org).name)+plus("attach(get(page.id),'采购','"+org+"')",'绑定合同')+'</div>';
+ const bound=new Set(arr.map(b=>b.contract));
+ const remaining=rel('org',1,org).filter(c=>c.side==='采购'&&!bound.has(c.id));
+ const free=remaining.filter(c=>available(c)>0),count=free.length;
+ let h='<div class="vendor" data-supplier="'+org+'"><div class="line">'+jump(org,get(org).name)+plus("attach(get(page.id),'采购','"+org+"')",count?'绑定合同（'+count+'）':'绑定合同')+'</div>';
  if(arr.length)h+=fold('结算明细',moneyPairs([['已付',n],['待付',sum(arr)-n]]))+arr.map(linkCard).join('');
+ if(remaining.length){
+  h+='<div class="pendingDeals"><small>未绑定的采购合同 · '+count+' 份可分配</small>';
+  for(const c of [...free,...remaining.filter(c=>!available(c))].slice(0,3)){
+   const left=available(c);
+   h+='<button data-existing="'+c.id+'" '+(left?'onclick="startPurchase(this.dataset.existing)"':'disabled')+'><span>'+esc(c.name)+'<small>'+esc(c.code?c.code+' · ':'')+(left?'可分配 '+yuan(left):'已分配完')+'</small></span>'+(left?chip('绑定'):'')+'</button>'
+  }
+  if(remaining.length>3)h+='<button onclick="purchasePicker(get(page.id),this.closest(&quot;[data-supplier]&quot;).dataset.supplier)">查看全部采购合同 '+glyph('next')+'</button>';
+  h+='</div>'
+ }
  if(binding&&(binding.files.length||binding.note))h+=jump(binding.id,'供应商关联详情');
- if(!arr.length&&binding)h+='<div class="line emptySupplier"><small>未绑定采购合同</small><button class="unlinkVendor" onclick="unbindVendor(\''+binding.id+'\')">解绑供应商</button></div>';
+ if(!arr.length&&binding)h+='<div class="line emptySupplier"><small>'+(remaining.length?'尚未计入项目成本':'未绑定采购合同')+'</small><button class="unlinkVendor" onclick="unbindVendor(\''+binding.id+'\')">解绑供应商</button></div>';
  return h+'</div>'
 }
 function vendorHasContracts(x){
@@ -357,19 +381,42 @@ function unbindVendor(id){
   msg('供应商已从本项目解绑')
  })
 }
+function startPurchase(id){
+ const c=get(id),p=get(page.id);
+ if(!c||c.side!=='采购'||!projectStats(p).vendors.has(c.org)||available(c)<=0||belongs(p,7).some(b=>b.contract===id))return msg('该合同当前不可绑定');
+ hidePanel(false);edit(7,'',{project:p.id,contract:c.id,amount:available(c)})
+}
 function purchasePicker(p,org){
  if(!org||!projectStats(p).vendors.has(org))return msg('请先绑定供应商');
- const supplier=get(org),items=contracts('采购').filter(c=>c.org===org);
+ const supplier=get(org),all=rel('org',1,org);
+ const items=all.filter(c=>c.side==='采购'),sales=all.filter(c=>c.side==='销售');
  const attached=new Set(belongs(p,7).map(b=>b.contract));
  panel('绑定采购合同','<div class="lookup"><small class="saleOwner">供应商　'+esc(supplier.name)+'</small><input id="findDeal" placeholder="搜索合同名称或编号"></div><div id="deals" class="panelBody choices"></div><div class="sheetFoot"><button id="newDeal">＋ 新建该供应商的采购合同</button></div>');
  function fill(){
   const q=$('findDeal').value.trim().toLowerCase();
-  $('deals').innerHTML=items.filter(c=>[c.name,c.code].join(' ').toLowerCase().includes(q)).map(c=>{
+  const matches=c=>[c.name,c.code].join(' ').toLowerCase().includes(q);
+  const purchases=items.filter(matches),other=sales.filter(matches);
+  $('deals').innerHTML=purchases.map(c=>{
    const left=available(c),reason=attached.has(c.id)?'本项目已绑定':!left?'已分配完':'';
-   return '<button '+(reason?'disabled':'data-deal="'+c.id+'"')+'><span>'+esc(c.name)+'<small>合同总额 '+yuan(c.amount)+' · 已分配 '+yuan(c.amount-left)+'</small><small class="freeAmount">剩余可分配 '+yuan(left)+'</small></span>'+(reason?chip(reason):glyph('next'))+'</button>'
+   return '<button '+(reason?'disabled':'data-deal="'+c.id+'"')+'><span>'+esc(c.name)+(c.code?'<small>'+esc(c.code)+'</small>':'')+'<small>合同总额 '+yuan(c.amount)+' · 已分配 '+yuan(c.amount-left)+'</small><small class="freeAmount">剩余可分配 '+yuan(left)+'</small></span>'+(reason?chip(reason):glyph('next'))+'</button>'
   }).join('')||'<div class="empty">'+(q?'没有匹配的合同':'该供应商还没有采购合同')+'</div>';
+  if(other.length){
+   const check=document.createElement('details');check.className='checkSales';check.open=!purchases.length;
+   check.innerHTML='<summary>该单位另有 '+other.length+' 份销售合同</summary><small>销售合同不能作为采购成本。若录入方向有误，可在原合同中核对修改。</small>'+
+    other.map(c=>'<button data-review-sale="'+c.id+'"><span>'+esc(c.name)+'<small>'+esc([c.code,yuan(c.amount)].filter(Boolean).join(' · '))+'</small></span>'+chip('核对方向')+'</button>').join('');
+   $('deals').appendChild(check);
+   check.querySelectorAll('[data-review-sale]').forEach(el=>el.onclick=()=>{
+    const c=get(el.dataset.reviewSale);hidePanel(false);
+    if(linked(c.id,7).length||linked(c.id,3).length||parts(c,9).length||list(2).some(x=>x.sell===c.id)){
+     detail(c.id);msg('该销售合同已有业务关联，请先核对原合同');return
+    }
+    edit(1,c.id);page.reviewVendor={project:p.id,org};
+    $('contractSideHint').hidden=false;
+    $('contractSideHint').textContent='核对原合同。若应为采购，请将上方业务方向改为采购并保存。'
+   })
+  }
   $('deals').querySelectorAll('[data-deal]').forEach(el=>el.onclick=()=>{
-   const c=get(el.dataset.deal);hidePanel(false);edit(7,'',{project:p.id,contract:c.id,amount:available(c)})
+   startPurchase(el.dataset.deal)
   })
  }
  $('findDeal').oninput=fill;fill();
@@ -532,8 +579,12 @@ function completeProjectSave(x){
   if(b.t===7)adds.push(make(b,x))
  }
  commit([...adds,...data.filter(a=>!replaced.has(a.id))]);
+ const review=page.reviewVendor;
  const origin=draft.fromProject,wasNew=!draft.id,nextProject=draft.nextProject,nextVendor=draft.nextVendor;
  goBack(true);
+ if(review&&x.t===1&&x.side==='采购'&&x.org===review.org&&page.id===review.project){
+  purchasePicker(get(review.project),review.org);msg('方向已更正，请选择合同绑定');return
+ }
  if(alarm)planReminder(x.id);
  if(nextProject&&projectRole(x))edit(6,'',{org:x.id});
 

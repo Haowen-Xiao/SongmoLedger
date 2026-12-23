@@ -15,6 +15,8 @@ w.tab(0);assert.match(text(),/15,000/);assert.match(text(),/5,000/);w.cal(0);ass
 assert.equal(w.settlementDays('2028-03-01','2028-02-28'),'还剩 2 天');
 assert.equal(w.settlementDays('2028-03-01','2028-03-01'),'今天结款');
 assert.equal(w.settlementDays('2028-02-28','2028-03-01'),'已逾期 2 天');
+assert.ok(!doc.querySelector('.dueEntry'));
+for(const group of doc.querySelectorAll('.dueGroup')){group.open=true;w.toggleReminders(group)}
 assert.ok(doc.querySelector('.dueEntry .dealTags .chip'));
 w.tab(4);assert.equal(doc.querySelectorAll('.companyRow .missingFile').length,3);
 w.tab(5);assert.match(doc.querySelector('.invoiceDay').textContent,/开票日 [0-9]{4}-[0-9]{2}-[0-9]{2}/);

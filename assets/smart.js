@@ -1,6 +1,6 @@
 // Suggestions are never ledger rows. Use only the fields exposed by the target form.
 const smartTypes=[1,5,3,4,6,10];
-let smart=null,service={url:'',model:'',key:''};
+let smart=null;
 function numericSpeech(s){
  if(/^\d+(?:\.\d+)?万?$/.test(s))return Number(s.replace('万',''))*(s.endsWith('万')?10000:1);
  let total=0,part=0,n=0;
@@ -162,7 +162,7 @@ function sourceMenu(scan,direct=false){
  [['gallery','M3 4H21V20H3Z M3 16L9 10L15 16L18 13L21 16 M16 8H17','手机图库','选择照片或截图'],
  ['storage','M3 6H10L12 8H21V20H3Z M3 11H21','文件系统',scan?'PDF、DOCX、TXT 或图片':'选择手机中的文件'],
  ['wx','M3 4H18V15H9L5 18V15H3Z M18 9H22V20H19V22L16 20H11V15','微信聊天','打开微信，选择文件后分享回台账']].map(([id,path,name,hint])=>'<button class="sourceRow" id="'+id+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="'+path+'"/></svg><span>'+name+'<small>'+hint+'</small></span>'+glyph('next')+'</button>').join('')+'</div>','sheet',back);
- const pickFrom=n=>{hidePanel(false);if(scan)smartWait('本机识别中，请稍候…');else busy(true);Phone.pick(n)};
+ const pickFrom=n=>{hidePanel(false);if(scan)smartWait('正在读取单据…');else busy(true);Phone.pick(n)};
  $('gallery').onclick=()=>pickFrom(scan?5:6);
  $('storage').onclick=()=>pickFrom(scan?4:1);
  $('wx').onclick=()=>{
@@ -209,9 +209,12 @@ function cancelVoice(){
  Phone.cancelVoice(id);voiceUpdate(id,'cancelled','已取消听写')
 }
 function smartDictate(s){if($('smartText')){$('smartText').value=($('smartText').value+' '+s).trim().slice(0,24000);$('smartText').oninput()}}
-function smartResult(file,text){
+function smartResult(file,text,deferred=false){
  smartStop();if(!smart)return;
  smart.file=file;smart.text=(smart.text+'\n'+text).trim().slice(0,24000);
+ smart.visual=!!(file&&(deferred||/^(image\/|application\/pdf)/i.test(file.type)||/\.(png|jpe?g|bmp|pdf|webp|heic|heif)$/i.test(file.name)));
+ smart.deferred=deferred;
+ if(savedModel()&&(deferred||text.trim()))return cloudPanel();
  if(file&&text.trim())return reviewDocument();
  smartPanel(!text?'未提取到文字，可手填或仅附上原件。':'')
 }
@@ -220,7 +223,8 @@ function reviewDocument(){
  smartReview(report.values,report)
 }
 function smartPanel(warning=''){
- const s=smart;
+ const s=smart,configured=savedModel();
+ s.request=false;
  if(activePanel)hidePanel(false);
  panel('智能填写'+importLabels[s.t],'<div class="panelBody intake"><small>输入描述，或从图片和文件提取文字。</small>'+
  '<textarea id="smartText" maxlength="24000" rows="5" placeholder="试着说：'+importExamples[s.t]+'">'+esc(s.text)+'</textarea>'+
@@ -229,8 +233,8 @@ function smartPanel(warning=''){
  '<small id="voiceNote" role="status">'+(Phone.finishVoice?'普通话离线听写，最长 60 秒。说完点「完成听写」，录音不保存、不上传。':'语音输入请使用安卓应用。')+'</small><button id="micSettings" hidden>打开应用权限设置</button>'+
  '<small>支持图片、PDF 前 3 页及末页、DOCX 正文和 TXT。</small>'+
  (warning?'<p class="warn">'+esc(warning)+'</p>':'')+
- '<button id="aiOpen">云端 AI 提取 ›</button><small>仅手动确认后发送上方文字，默认在手机处理。</small></div>'+
- '<div class="sheetFoot"><button class="smartMain" id="parseLocal">本机提取并核对</button></div>');
+ (configured?'<button id="parseLocal">仅在本机提取</button>':'<button id="aiOpen">临时使用云端 AI 提取 ›</button><small>在设置中配置助手 API 后，优先使用 AI 识别。</small>')+'</div>'+
+ '<div class="sheetFoot">'+(configured?'<button class="smartMain" id="aiOpen">用 AI 识别并核对</button>':'<button class="smartMain" id="parseLocal">本机提取并核对</button>')+'</div>');
  activePanel.cancel=()=>{cancelVoice();page.smartText=$('smartText')?.value??s.text;if(s.file)Phone.discard(s.file.id);smart=null};
  const sync=()=>{s.text=$('smartText').value.trim()};
  const refresh=()=>{$('parseLocal').disabled=!s.file&&!$('smartText').value.trim();s.text=$('smartText').value};
@@ -245,33 +249,99 @@ function smartPanel(warning=''){
   Phone.listen(s.voice)
  };
  $('readDoc').onclick=()=>{if(s.voice)return cancelVoice();sync();sourceMenu(true)};
- $('parseLocal').onclick=()=>{sync();if(s.file)reviewDocument();else smartReview(localFields(s.t,s.text))};
+ $('parseLocal').onclick=()=>{sync();useLocal()};
  $('aiOpen').onclick=()=>{sync();cloudPanel()}
 }
+function savedModel(){
+ const cfg=typeof agentInfo==='function'?agentInfo():{};
+ return cfg.url&&cfg.model&&Phone.extractSaved?cfg:null
+}
+function localScanReady(id,text){
+ smartStop();
+ if(!smart||smart.file?.id!==id)return;
+ smart.deferred=false;smart.text=[smart.text,text].filter(Boolean).join('\n').slice(0,24000);
+ if(!text)return smartPanel('未识别到文字，可补充描述或仅添加原件。');
+ reviewDocument()
+}
+function useLocal(){
+ if(smart.deferred){
+  const f=smart.file;
+  smartWait('正在本机识别…');Phone.scanLocal(f.id,f.name,f.type);return
+ }
+ if(smart.file)reviewDocument();else smartReview(localFields(smart.t,smart.text))
+}
 function cloudPanel(){
+ const cfg=savedModel();
+ if(!cfg)return manualCloud();
+ const s=smart,f=s.file;
+ const visual=!!(cfg.vision&&s.visual&&f);
+ const model=visual?cfg.vision:cfg.model;
+ const pdf=visual&&(f.type==='application/pdf'||/\.pdf$/i.test(f.name));
+ const scope=visual?(pdf?'PDF 前 3 页及末页的图片，最多 4 页':'所选图片的完整画面'):'下方可编辑文字';
+ if(!visual&&!s.text)return smartPanel('未提取到文字。请补充描述，或在设置中配置视觉模型后重新导入。');
+ if(activePanel)hidePanel(false);
+ panel('AI 识别'+importLabels[s.t],'<div class="panelBody intake"><section class="scanSummary"><b>'+esc(model)+'</b><small>'+esc(new URL(cfg.url).host)+'</small></section>'+
+  (f?'<div class="fileHint">'+esc(f.name)+'</div>':'')+
+  '<p>将发送'+scope+(visual?'、下方补充说明':'')+'和本表单的字段要求。</p>'+
+  (visual?'<small class="warn">画面中的印章、账号等也会发送。删除下方文字不会遮挡图片。</small>':'<small>不发送原件。可先删除敏感文字。</small>')+
+  '<label for="aiText">'+(visual?'补充说明（可选）':'发送内容')+'</label><textarea id="aiText" maxlength="24000" rows="'+(visual?2:4)+'">'+esc(s.text)+'</textarea>'+
+  '<small>不会发送其他账本记录。服务商可能留存数据或收费，结果须核对后才能填入。</small><button id="onlyLocal">仅在本机提取</button></div>'+
+  '<div class="sheetFoot line"><button id="aiCancel">返回</button><button class="smartMain" id="aiSend">确认发送并识别</button></div>','sheet',()=>smartPanel());
+ const sync=()=>{s.text=$('aiText').value.trim()};
+ $('aiCancel').onclick=()=>{sync();smartPanel()};
+ $('onlyLocal').onclick=()=>{sync();useLocal()};
+ $('aiSend').onclick=()=>{
+  sync();if(!visual&&!s.text)return msg('请先输入文字');
+  s.request=true;
+  smartWait('正在提取'+importLabels[s.t]+'字段…');
+  Phone.extractSaved(cfg.url,model,extractionPrompt(s.t,visual),s.text,visual?f.id:'',pdf)
+ }
+}
+function manualCloud(){
  if(!smart.text)return smartPanel('请先输入或识别文字');
  if(activePanel)hidePanel(false);
- panel('云端 AI 提取','<div class="panelBody intake"><small>使用兼容 OpenAI Chat Completions 的 HTTPS 接口。只填写你信任的服务。密钥仅本次运行有效，请勿发到聊天中。</small>'+
- '<label>完整接口地址</label><input id="endpoint" placeholder="https://…/v1/chat/completions" value="'+esc(service.url)+'">'+
- '<label>模型名称</label><input id="modelName" value="'+esc(service.model)+'"><label>API 密钥</label><input id="tokenKey" type="password" autocomplete="off">'+
+ panel('云端 AI 提取','<div class="panelBody intake"><small>使用兼容 OpenAI Chat Completions 或 Responses 的 HTTPS 接口。只填写你信任的服务。密钥仅用于本次请求，请勿发到聊天中。</small>'+
+ '<label>完整接口地址</label><input id="endpoint" placeholder="https://…/v1/chat/completions">'+
+ '<label>模型名称</label><input id="modelName"><label>API 密钥</label><input id="tokenKey" type="password" autocomplete="off">'+
  '<label>将发送以下文字和'+kinds[smart.t]+'字段说明，可删去敏感内容</label><textarea id="toSend" rows="5">'+esc(smart.text)+'</textarea><small class="warn" id="aiWarning"></small></div>'+
  '<div class="sheetFoot line"><button id="aiCancel">返回</button><button class="smartMain" id="aiSend">核对发送</button></div>','sheet',()=>smartPanel());
- $('tokenKey').value=service.key;
  $('endpoint').oninput=()=>{$('tokenKey').value=''};
  $('aiCancel').onclick=()=>{hidePanel(false);smartPanel()};
  $('aiSend').onclick=()=>{
   const url=$('endpoint').value.trim(),model=$('modelName').value.trim(),key=$('tokenKey').value.trim(),text=$('toSend').value.trim();
   if(!/^https:\/\/[a-zA-Z0-9.-]+(:\d+)?\/[\w./-]+$/.test(url)||!model||!key||!text)return $('aiWarning').textContent='请填写完整的 HTTPS 接口、模型、密钥和文字';
-  service={url,model,key};hidePanel(false);
+  hidePanel(false);
   ask('info','确认发送至 '+new URL(url).host+'？','将发送 '+text.length+' 字及字段说明，服务商可能留存数据或收费。不会发送附件和其他台账记录。','确认发送',()=>{
-   smartWait('正在等待云端 AI…');Phone.extract(url,key,model,JSON.stringify(smartSchema(smart.t))+'。目标为'+importLabels[smart.t]+'。'+documentRules[smart.t].guide,text)
+   smart.request=true;smart.text=text;smartWait('正在等待云端 AI…');Phone.extract(url,key,model,extractionPrompt(smart.t,false),text)
   },cloudPanel)
  }
 }
 function smartAnswer(answer){
- smartStop();
- try{smartReview(JSON.parse(answer.trim().replace(/^\x60{3}(?:json)?\s*/i,'').replace(/\x60{3}$/,'')))}
- catch(e){smartPanel('模型未返回可用字段，请改用本机提取')}
+ if(!smart?.request)return;
+ smart.request=false;smartStop();
+ try{
+  const result=JSON.parse(answer.trim().replace(/^\x60{3}(?:json)?\s*/i,'').replace(/\x60{3}\s*$/,''));
+  const values=result.fields??result,t=smart.t;
+  if(!values||typeof values!=='object'||Array.isArray(values))throw Error();
+  const notes=Array.isArray(result.warnings)?result.warnings.filter(v=>typeof v==='string').slice(0,4).map(v=>v.slice(0,160)):[];
+  const evidence={},review=[];
+  for(const k of Object.keys(smartSchema(t))){
+   if(typeof result.evidence?.[k]==='string')evidence[k]=result.evidence[k].slice(0,90);
+   if(smart.file&&!evidence[k])review.push(k);
+   if(isMoney(k)&&typeof values[k]==='string'){
+    const v=values[k].trim().replace(/^[¥￥]\s*/,'').replace(/元$/,'');
+    if(/^(?:\d+|\d{1,3}(?:[,，]\d{3})+)(?:\.\d{1,2})?$/.test(v))values[k]=v.replace(/[,，]/g,'');
+    else delete values[k]
+   }
+   if((k==='name'&&t===5||k==='ref'||k==='code')&&typeof values[k]==='number'){delete values[k];notes.push('号码未按文本返回，请核对前导零。')}
+  }
+  const hints=validHints(t,values);
+  for(const k of ['contract','org'])if(typeof values[k]==='string'&&!hints[k]&&$('f_'+k)?.type!=='hidden')
+   notes.push('「'+values[k].slice(0,65)+'」未唯一匹配，请手动选择。');
+  if(!Object.keys(hints).length&&!notes.length)return smartPanel('AI 未找到可填写字段。可补充说明、更换模型或改用本机提取。');
+  const missing=documentRules[t].keys.filter(k=>!hints[k]&&$('f_'+k)?.type!=='hidden'&&['amount','date','contract','org','name'].includes(k));
+  smartReview(values,{kind:'AI · '+importLabels[t],evidence,missing,notes,review,ai:true})
+ }catch(e){smartPanel('模型未返回可用字段，请重试或改用本机提取')}
 }
 function smartReview(obj,report=null){
  const {t,file}=smart,hints=validHints(t,obj);
@@ -285,11 +355,11 @@ function smartReview(obj,report=null){
  panel('核对'+kinds[t]+'字段','<div class="panelBody intake">'+info+'<small>勾选要填入的内容。请核对'+({1:'金额、方向和日期',5:'关联合同、金额和开票日期',4:'单位名称和类型',6:'客户和立项日期',3:'关联合同、金额和日期',10:'金额和收款人'})[t]+'，其余字段可在表单补充。</small>'+
  options.map(([k,l])=>{
   const el=page.form&&$('f_'+k),v=hints[k],replace=el&&el.value&&!(k==='date'&&report&&!draft.id&&el.value===today()&&draft.date===today())&&(isMoney(k)?el.value.replace(/,/g,'')!==v.replace(/,/g,''):el.value!==v)&&(draft[k]||el.value!==el.options?.[0]?.value);
-  return '<label class="smartRow"><input type="checkbox" data-fill="'+k+'" '+(replace?'':'checked')+'><span>'+l+(replace?' · 替换已有值':'')+'<b>'+esc(['org','contract'].includes(k)?title(get(v)):isMoney(k)?groupedAmount(plainAmount(v)):v)+'</b>'+(report?.evidence[k]?'<small class="scanSource">原文 · '+esc(report.evidence[k].slice(0,90))+'</small>':'')+'</span></label>'
+  return '<label class="smartRow"><input type="checkbox" data-fill="'+k+'" '+(replace||report?.review?.includes(k)?'':'checked')+'><span>'+l+(replace?' · 替换已有值':report?.review?.includes(k)?' · 请核实':'')+'<b>'+esc(['org','contract'].includes(k)?title(get(v)):isMoney(k)?groupedAmount(plainAmount(v)):v)+'</b>'+(report?.evidence[k]?'<small class="scanSource">'+(report.ai?'模型摘录':'原文')+' · '+esc(report.evidence[k].slice(0,90))+'</small>':'')+'</span></label>'
  }).join('')+
  (!options.length?'<p>没有可靠的匹配项，可返回补充文字或手动填写。</p>':'')+
  (file?'<div class="fileHint">'+fileAction(t)+' · '+esc(file.name)+'</div>':'')+
- '</div><div class="sheetFoot line"><button id="smartReturn">'+(report?'核对原文':'返回')+'</button><button id="smartApply" class="smartMain">填入表单</button></div>','sheet',()=>smartPanel());
+ '</div><div class="sheetFoot line"><button id="smartReturn">'+(report?.ai?'重新识别':report?'核对原文':'返回')+'</button><button id="smartApply" class="smartMain">填入表单</button></div>','sheet',()=>smartPanel());
  $('smartReturn').onclick=()=>{hidePanel(false);smartPanel()};
  const update=()=>{
   const n=document.querySelectorAll('[data-fill]:checked').length;

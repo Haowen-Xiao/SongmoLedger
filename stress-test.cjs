@@ -45,5 +45,13 @@ for(const t of [4,5,1,6]){
  for(let j=0;j<50;j++)buttons[j%buttons.length].click()
 }
 assert.equal(writes,2);assert.equal(db,before);
+const plans=Array.from({length:n},(_,i)=>({id:'futureplan'+i,part:'part0000'+i,t:9,amount:100000,when:'验收时',files:[]}));
+w.commit(rows.concat(plans));w.tab(0);
+const group=d.querySelector('[data-period="undated"]');
+assert.match(group.textContent,/2000 笔/);assert.equal(group.querySelectorAll('.dueEntry').length,0);
+group.open=true;w.toggleReminders(group);assert.equal(group.querySelectorAll('.dueEntry').length,60);
+group.querySelector('.moreReminders').click();assert.equal(group.querySelectorAll('.dueEntry').length,120);
+group.open=false;w.toggleReminders(group);assert.equal(group.childElementCount,1);
+console.log('PASS 2000 reminders are batched and released on collapse');
 console.log('PASS failed save, invalid restores, empty restore guard, 10001 records, 100 invalid payments, 200 filter switches');
 w.close()

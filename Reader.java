@@ -6,7 +6,7 @@ import android.os.ParcelFileDescriptor;
 import ai.onnxruntime.*;
 import java.util.*;
 import java.io.*;
-import java.nio.FloatBuffer;
+import java.nio.*;
 import java.util.zip.*;
 import org.xmlpull.v1.XmlPullParser;
 
@@ -26,24 +26,44 @@ final class Reader implements AutoCloseable {
   env=OrtEnvironment.getEnvironment();
   try(OrtSession.SessionOptions opt=new OrtSession.SessionOptions()){
    opt.setIntraOpNumThreads(2);
+   opt.setCPUArenaAllocator(false);
    alphabet=new String(asset("alphabet.txt"),"UTF-8").split("\n");
    det=env.createSession(asset("det.onnx"),opt);
    rec=env.createSession(asset("rec.onnx"),opt);
   }
  }
- public void close()throws Exception{if(det!=null)det.close();if(rec!=null)rec.close();}
+ // Keep scratch space local to a single import, never to the activity.
+ private FloatBuffer input;
+ private int[] pixels;
+ private float[] channel;
+ private final float[] means={.485f,.456f,.406f},std={.229f,.224f,.225f};
+ public void close()throws Exception{
+  input=null;pixels=null;channel=null;
+  try{if(det!=null)det.close();}finally{if(rec!=null)rec.close();}
+ }
  float[][] run(Bitmap bmp,int w,int h,boolean detect)throws Exception{
   int n=w*h;
+  if(input==null||input.capacity()<n*3)
+   input=ByteBuffer.allocateDirect(n*3*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+  input.clear();input.limit(n*3);
+  if(pixels==null||pixels.length<w){pixels=new int[w];channel=new float[w];}
   Bitmap scaled=Bitmap.createScaledBitmap(bmp,w,h,true);
-  int[] pixels=new int[n];scaled.getPixels(pixels,0,w,0,0,w,h);
-  if(scaled!=bmp)scaled.recycle();
-  float[] input=new float[n*3],means={.485f,.456f,.406f},std={.229f,.224f,.225f};
-  for(int ch=0;ch<3;ch++)for(int i=0;i<n;i++){
-   float v=((pixels[i]>>(8*ch))&255)/255f;
-   input[ch*n+i]=detect?(v-means[ch])/std[ch]:2*v-1;
-  }
+  try{
+   for(int y=0;y<h;y++){
+    scaled.getPixels(pixels,0,w,0,y,w,1);
+    for(int ch=0;ch<3;ch++){
+     int base=ch*n+y*w;
+     for(int x=0;x<w;x++){
+      float v=((pixels[x]>>(8*ch))&255)/255f;
+      channel[x]=detect?(v-means[ch])/std[ch]:2*v-1;
+     }
+     input.position(base);input.put(channel,0,w);
+    }
+   }
+   input.rewind();
+  }finally{if(scaled!=bmp)scaled.recycle();}
   OrtSession session=detect?det:rec;
-  try(OnnxTensor t=OnnxTensor.createTensor(env,FloatBuffer.wrap(input),new long[]{1,3,h,w});
+  try(OnnxTensor t=OnnxTensor.createTensor(env,input,new long[]{1,3,h,w});
    OrtSession.Result r=session.run(Collections.singletonMap(session.getInputNames().iterator().next(),t))){
    Object a=r.get(0).getValue();
    return detect?((float[][][][])a)[0][0]:((float[][][])a)[0];
@@ -85,8 +105,9 @@ final class Reader implements AutoCloseable {
    if(box.isEmpty())continue;
    if(++lines>100){out.append("\n[本页仅识别前100个文字块]");break;}
    Bitmap crop=Bitmap.createBitmap(image,box.left,box.top,box.width(),box.height());
-   float[][] logits=run(crop,Math.min(960,Math.max(32,48*box.width()/box.height())),48,false);
-   if(crop!=image)crop.recycle();
+   float[][] logits;
+   try{logits=run(crop,Math.min(960,Math.max(32,48*box.width()/box.height())),48,false);}
+   finally{if(crop!=image)crop.recycle();}
    StringBuilder line=new StringBuilder();int last=0;
    for(float[] row:logits){
     int index=0;for(int j=1;j<row.length;j++)if(row[j]>row[index])index=j;
@@ -104,7 +125,11 @@ final class Reader implements AutoCloseable {
   }
   return out.toString();
  }
+ interface PageConsumer {void accept(Bitmap image)throws Exception;}
  String extract(File file,String name,String type)throws Exception{
+  return extract(file,name,type,null);
+ }
+ String extract(File file,String name,String type,PageConsumer pagesOut)throws Exception{
   String n=name.toLowerCase(Locale.ROOT);
   if(n.endsWith(".pdf")||type.equals("application/pdf")){
    StringBuilder out=new StringBuilder();
@@ -113,14 +138,16 @@ final class Reader implements AutoCloseable {
     for(int i=0;i<Math.min(pages,4);i++)try(PdfRenderer.Page p=pdf.openPage(i==3?pages-1:i)){
      float ratio=1800f/Math.max(p.getWidth(),p.getHeight());
      Bitmap b=Bitmap.createBitmap(Math.max(1,(int)(ratio*p.getWidth())),Math.max(1,(int)(ratio*p.getHeight())),Bitmap.Config.ARGB_8888);
-     b.eraseColor(Color.WHITE);p.render(b,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-     try{out.append(scan(b)).append("\n\n");}finally{b.recycle();}
+     try{
+      b.eraseColor(Color.WHITE);p.render(b,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+      if(pagesOut!=null)pagesOut.accept(b);else out.append(scan(b)).append("\n\n");
+     }finally{b.recycle();}
     }
     if(pages>4)out.insert(0,"[仅识别前3页和末页]\n");
    }
    return out.toString();
   }
-  if(n.endsWith(".docx")){
+  if(pagesOut==null&&n.endsWith(".docx")){
    try(ZipInputStream z=new ZipInputStream(new FileInputStream(file))){
     ZipEntry e;int budget=8000000;
     while((e=z.getNextEntry())!=null){
@@ -155,8 +182,15 @@ final class Reader implements AutoCloseable {
   while(Math.max(opt.outWidth,opt.outHeight)/opt.inSampleSize>2400)opt.inSampleSize*=2;
   Bitmap b=BitmapFactory.decodeFile(file.getPath(),opt);
   if(b==null)return "";
-  Bitmap white=Bitmap.createBitmap(b.getWidth(),b.getHeight(),Bitmap.Config.ARGB_8888);
-  white.eraseColor(Color.WHITE);new Canvas(white).drawBitmap(b,0,0,null);b.recycle();
-  try{return scan(white);}finally{white.recycle();}
+  try{
+   if(b.hasAlpha()){
+    Bitmap white=Bitmap.createBitmap(b.getWidth(),b.getHeight(),Bitmap.Config.ARGB_8888);
+    try{white.eraseColor(Color.WHITE);new Canvas(white).drawBitmap(b,0,0,null);}
+    catch(RuntimeException e){white.recycle();throw e;}
+    b.recycle();b=white;
+   }
+   if(pagesOut!=null){pagesOut.accept(b);return "";}
+   return scan(b);
+  }finally{b.recycle();}
  }
 }

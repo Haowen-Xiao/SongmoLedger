@@ -33,7 +33,7 @@ To run the demo locally with Node.js, run `npm ci` and `node playground/build.cj
 
 - Open 松墨助手 from Overview. Try 帮我检查账本 for a local review. Keyword and shortcut queries use fixed rules offline. Only 问 AI calls a language model via the configured API. Enclose names in 「」 to specify a filter. Check the period and scope on the result card. Tap an entry to inspect its source.
 - Project margins group by start date, net of allocated purchases and expenses. Contracts use signing dates, invoices use issue dates, and due items use settlement dates. Invoice gaps compare amounts paid with invoices received per purchase contract.
-- In 设置 → 松墨助手 · API enter a complete HTTPS Chat Completions endpoint, model ID and key. The assistant key is encrypted using Android Keystore, can be removed and is excluded from backups. Document extraction uses separate settings.
+- In 设置 → 松墨助手 · API, enter a full HTTPS Chat Completions or Responses endpoint, text model ID and key. The assistant and document extractor share this configuration. The key is encrypted with Android Keystore and excluded from backups. Add an optional vision model ID on the same endpoint. If your text model supports images, use its ID in both fields.
 - Cloud parsing requires confirmation per question. Only the question and fixed tool instructions are sent. The question may contain private information. The app validates a restricted query plan and computes results locally. Check the interpretation before relying on the answer. The playground supports local queries only.
 
 ## Data and privacy
@@ -49,7 +49,7 @@ To run the demo locally with Node.js, run `npm ci` and `node playground/build.cj
 - The original package ID `cn.weiye.ledger` and archive entry names preserve compatibility. In-place upgrades require the same signing key. Verify a backup before switching signatures.
 - On-device OCR reads images and the first three and last pages of PDFs. DOCX text, tables and UTF-8 TXT are also supported. Import one document at a time. Review source snippets and resolve conflicts before saving contract, invoice, payment, expense, company or project fields.
 - In a new form, choose 语音或文字填写 → 语音输入. Grant microphone access, wait for 正在听写 and tap 完成听写 to transcribe. Mandarin dictation runs offline with Vosk. Audio stays in memory for up to 60 seconds of recording and the subsequent transcription. Leaving the foreground cancels dictation. Allow 100 MB of free space for first use. Review names and numbers before applying.
--  Optional cloud extraction requires a Chat Completions-compatible HTTPS endpoint, model and API key. Only the reviewed text and field definitions are sent after confirmation. The extraction key stays in process memory. Keep credentials out of the repository.
+- With a vision model, confirm before sending a re-encoded image or PDF pages (first three and last, up to four) and any notes. With a text model, review or redact the extracted text before sending it. Other ledger records stay local. Confirm suggested fields before saving. You can always choose local extraction.
 - You can add reminders to the system calendar. Backups exclude calendar events, unsaved changes and unlinked files.
 
 ## Build the Android app
@@ -65,7 +65,7 @@ export BT="$ANDROID_HOME/build-tools/35.0.0"
 bash build.sh
 ```
 
-The build produces `build/SongmoLedger-2.7.0.apk`. The repository excludes signing credentials, real ledger data, attachments and API keys.
+The build produces `build/SongmoLedger-2.7.4.apk`. The repository excludes signing credentials, real ledger data, attachments and API keys.
 
 ## Tests
 

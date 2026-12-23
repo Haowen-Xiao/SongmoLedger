@@ -165,7 +165,8 @@ function flowText(s,n){
  return chars.length>n?chars.slice(0,n-1).join('')+'…':chars.join('')
 }
 function flowAmount(n){
- return yuan(n).length<=12?yuan(n):'¥'+(n/1000000).toLocaleString('zh-CN',{maximumFractionDigits:2})+'万'
+ const amount=yuan(n);
+ return amount.length<=12?amount:'¥'+currencyWhole.format(n/1000000)+'万'
 }
 function flowLayout(m){
  const {suppliers:L,customers:R,total}=m;
